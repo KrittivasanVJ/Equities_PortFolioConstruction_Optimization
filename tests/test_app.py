@@ -187,7 +187,7 @@ def _check_explanation(rules, fragment, msg, explain):
     text = dict(rules)[fragment]
     out = explain(msg)
     assert out != msg and "{" not in out
-    if "{" in text:                                          # the values were extracted, not the whole message
+    if messages.takes_values(text):                          # the values were extracted, not the whole message
         assert msg not in out, (fragment, out)
     return out
 
@@ -205,7 +205,7 @@ def test_every_error_fragment_triggered(cache_copy, moments, factor_data, tmp_pa
 def test_fallback_to_library_message(rules):
     """A message with the fragment but not the expected shape is shown as the library's own text."""
     for fragment, text in rules:
-        if "{" in text:
+        if messages.takes_values(text):
             assert messages._explain(rules, fragment) == fragment, fragment
 
 
@@ -323,7 +323,7 @@ def _library_returns():
 def test_app_defaults_compute(app, choice):
     app.radio(key="portfolio").set_value(choice).run()
     _no_errors(app)
-    assert len(app.tabs) == 2
+    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data"]   # phase 3: 4 tabs
     assert sorted(_shown_weights(app).index) == sorted(DEFAULT_TICKERS)
 
 
@@ -390,3 +390,282 @@ def test_app_target_return_is_achieved(app):
     _no_errors(app)
     stats = app.tabs[1].dataframe[0].value
     assert stats.iloc[0]["Expected return"] == pytest.approx(0.25, rel=1e-10)
+
+
+# ======================================================================== phase 3: Charts and Data tabs, note, download
+import io  # noqa: E402
+
+import pyarrow as pa  # noqa: E402
+
+import views  # noqa: E402
+
+
+def _walk(node):
+    kids = getattr(node, "children", None)
+    kids = kids.values() if isinstance(kids, dict) else (kids or [])
+    for c in kids:
+        yield c
+        yield from _walk(c)
+
+
+def _charts(node):
+    return [e for e in _walk(node) if getattr(e, "type", "") == "vega_lite_chart"]
+
+
+def _chart_frames(chart):
+    """The data a rendered Altair chart draws (Streamlit sends it as Arrow datasets)."""
+    return [pa.ipc.open_stream(d.data.data).read_pandas() for d in chart.proto.datasets]
+
+
+def _tab(app, label):
+    """Open a tab (Charts and Data are drawn only while open) and return it."""
+    app.session_state["main_tab"] = label
+    app.run()
+    return app.tabs[TABS.index(label)]
+
+
+TABS = ["Weights", "Risk and return", "Charts", "Data"]
+
+
+def test_app_heavy_tabs_are_lazy(app):
+    """Charts and Data are not drawn while another tab is open; Weights and Risk and return always are."""
+    assert app.tabs[0].dataframe and app.tabs[1].dataframe
+    assert not list(_walk(app.tabs[2])) and not list(_walk(app.tabs[3]))
+    assert _charts(_tab(app, "Charts")) and not list(_walk(app.tabs[3]))
+
+
+def _seed_moments():
+    r = _library_returns()
+    return (r, *pf.estimate_moments(r))
+
+
+@pytest.mark.parametrize("choice,n_charts", [("GMVP", 3), ("Mean-variance", 2), ("Minimum-norm", 3)])
+def test_app_charts_and_data_tabs_render(app, choice, n_charts):
+    app.radio(key="portfolio").set_value(choice).run()
+    _no_errors(app)
+    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data"]
+    assert len(_charts(_tab(app, "Charts"))) == n_charts
+    assert len(_charts(_tab(app, "Data"))) == 1                                  # the correlation heatmap
+    assert len(_tab(app, "Data").dataframe) == 1
+
+
+def test_app_gmvp_risk_contributions(app):
+    r, mu, Sigma = _seed_moments()
+    charts = _charts(_tab(app, "Charts"))
+    rc = pd.concat([f for c in charts[:2] for f in _chart_frames(c)])
+    w_g = pf.gmvp_weights(Sigma)
+    for pname, w in [("Equal weight", pf.equal_weights(len(mu))), ("GMVP", w_g)]:
+        part = rc[rc["portfolio"] == pname]
+        contrib = part[part["measure"] == "risk contribution (share of variance)"].set_index("ticker")["value"]
+        weight = part[part["measure"] == "weight (share of money)"].set_index("ticker")["value"]
+        assert contrib.sum() == pytest.approx(1.0, abs=1e-12)
+        np.testing.assert_array_equal(contrib.loc[r.columns].to_numpy(), pf.risk_contributions(w, Sigma))
+        np.testing.assert_array_equal(weight.loc[r.columns].to_numpy(), w)
+    gm = rc[rc["portfolio"] == "GMVP"]
+    np.testing.assert_allclose(gm[gm["measure"].str.startswith("risk")]["value"].to_numpy(),
+                               gm[gm["measure"].str.startswith("weight")]["value"].to_numpy(), atol=1e-10)
+    vol = pd.concat(_chart_frames(charts[2])).set_index("portfolio")["volatility"]
+    pd.testing.assert_series_equal(vol, pf.volatility_comparison(r, w_g), check_names=False)
+
+
+def test_app_frontier_points(app):
+    app.radio(key="portfolio").set_value("Mean-variance").run()
+    _no_errors(app)
+    r, mu, Sigma = _seed_moments()
+    # layers: curve, marked portfolios and stocks, stock labels, and the chosen point (its own named dataset)
+    frames = _chart_frames(_charts(_tab(app, "Charts"))[0])
+    curve = next(f for f in frames if "label" not in f.columns)
+    data = pd.concat([next(f for f in frames if "GMVP" in set(f.get("kind", []))),
+                      next(f for f in frames if "chosen portfolio" in set(f.get("kind", [])))], ignore_index=True)
+    assert set(curve["kind"]) == set(views.FRONTIER_KINDS[:2])
+    # independent: sigma^2(m) = (C m^2 - 2 A m + B) / D with A, B, C, D from np.linalg.solve
+    x1, xm = np.linalg.solve(Sigma, np.ones(len(mu))), np.linalg.solve(Sigma, mu)
+    A, B, C = xm.sum(), mu @ xm, x1.sum()
+    D = B * C - A ** 2
+    m = curve["expected return"].to_numpy() / 252
+    np.testing.assert_allclose(curve["volatility"].to_numpy(), np.sqrt((C * m ** 2 - 2 * A * m + B) / D * 252),
+                               rtol=1e-12)
+    assert len(curve) == 600
+    # the chosen portfolio's point is the Risk and return tab's first row
+    chosen = data[data["kind"] == "chosen portfolio"].iloc[0]
+    risk = app.tabs[1].dataframe[0].value
+    assert chosen["volatility"] == risk.iloc[0]["Volatility"]
+    assert chosen["expected return"] == risk.iloc[0]["Expected return"]
+    gm = data[data["kind"] == "GMVP"].iloc[0]
+    assert gm["volatility"] == risk.loc["GMVP", "Volatility"]
+    stocks = data[data["kind"] == "single stocks"].set_index("label")
+    np.testing.assert_array_equal(stocks.loc[r.columns, "volatility"].to_numpy(),
+                                  pf.asset_stats(r)["annualised volatility"].to_numpy())
+    assert (data["kind"] == "tangency (max Sharpe)").sum() == 1            # rf = 0 is below the GMVP's return
+
+
+def test_app_weights_path_marks_chosen_lambda(app):
+    app.radio(key="portfolio").set_value("Mean-variance").run()
+    r, mu, Sigma = _seed_moments()
+    frames = _chart_frames(_charts(_tab(app, "Charts"))[1])
+    path = next(f for f in frames if "ticker" in f.columns)
+    lambdas = pf.lambda_grid(inputs.LAMBDA_STEPS[0], inputs.LAMBDA_STEPS[-1], 81)
+    W = pf.weights_path(mu, Sigma, lambdas)
+    wide = path.pivot(index="lambda", columns="ticker", values="weight").loc[lambdas, list(r.columns)]
+    np.testing.assert_array_equal(wide.to_numpy(), W)
+    rule = next(f for f in frames if "label" in f.columns)
+    assert rule["lambda"].iloc[0] == 5 and rule["label"].iloc[0] == "chosen lambda = 5"
+
+
+def test_app_lambda_change_updates_cached_charts(app):
+    """The frontier and weights-path specs are cached; the chosen point and lambda marker must still follow lambda."""
+    app.radio(key="portfolio").set_value("Mean-variance").run()
+    for lam in [20, 5, 1000]:
+        app.select_slider(key="lam").set_value(lam).run()
+        _no_errors(app)
+        risk = app.tabs[1].dataframe[0].value
+        frontier, path = _charts(_tab(app, "Charts"))
+        chosen = next(f for f in _chart_frames(frontier) if "chosen portfolio" in set(f.get("kind", [])))
+        assert len(chosen) == 1 and chosen["label"].iloc[0] == f"Mean-variance (lambda = {lam:.4g})"
+        assert chosen["volatility"].iloc[0] == risk.iloc[0]["Volatility"]
+        assert chosen["expected return"].iloc[0] == risk.iloc[0]["Expected return"]
+        rule = next(f for f in _chart_frames(path) if "label" in f.columns)
+        assert rule["lambda"].iloc[0] == lam
+
+
+def test_app_min_norm_charts(app):
+    app.radio(key="portfolio").set_value("Minimum-norm").run()
+    _no_errors(app)
+    r = _library_returns()
+    F, rf, excess = pf.factor_inputs(r, "FF5")
+    B, alpha, *_ = pf.estimate_loadings(excess, F, True)
+    w = pf.minimum_norm_weights(B, "HML")
+    heat, expo, growth = _charts(_tab(app, "Charts"))
+    b = pd.concat(_chart_frames(heat)).pivot(index="factor", columns="stock", values="loading")
+    np.testing.assert_array_equal(b.loc[B.index, B.columns].to_numpy(), B.to_numpy())
+    e = pd.concat(_chart_frames(expo))
+    ach = e[e["which"].str.startswith("achieved")].set_index("factor")["exposure"]
+    np.testing.assert_array_equal(ach.loc[B.index].to_numpy(), pf.achieved_exposures(B, w).to_numpy())
+    g = pd.concat(_chart_frames(growth))
+    last = g.groupby("series", sort=False)["value of 1"].last()
+    d = pf.intercept_decomposition(excess, w, alpha)
+    assert last["HML factor"] == pytest.approx(pf.growth_path(F["HML"])[-1], rel=1e-12)
+    assert last["portfolio minus its weighted intercept"] == pytest.approx(
+        pf.growth_path(d["portfolio minus intercept"])[-1], rel=1e-12)
+    table = _tab(app, "Charts").dataframe[0].value
+    contrib = table.set_index("stock")["w_i x alpha_i (annualised)"]
+    assert contrib.index[-1] == "Total: portfolio intercept w'alpha"
+    assert contrib.iloc[-1] == d["intercept (annualised)"]
+    assert list(contrib.index[:-1]) == list(d["contributions (annualised)"].index)
+    np.testing.assert_array_equal(contrib.iloc[:-1].to_numpy(), d["contributions (annualised)"].to_numpy())
+
+
+def test_frontier_label_placement():
+    """Layout helper: every stock gets a label side, and crowded stocks are not all put on the same side."""
+    r, mu, Sigma = _seed_moments()
+    fr = pf.efficient_frontier(mu, Sigma)
+    df = views.frontier_points_frame({}, pf.asset_stats(r), fr["x_max"], fr["y_range"])
+    assert set(df["placement"]) <= set(views.LABEL_SIDES) and df["placement"].notna().all()
+    assert df["placement"].nunique() > 1                                   # crowded stocks were moved apart
+
+
+def test_app_data_tab(app):
+    r = _library_returns()
+    shown = _tab(app, "Data").dataframe[0].value
+    cov, start_by, end_by = pf.price_coverage(DEFAULT_TICKERS, DEFAULT_START, DEFAULT_END, cache_path=SEED)
+    assert list(shown.index) == DEFAULT_TICKERS
+    assert (shown["price days"].to_numpy() == cov["price days"].to_numpy()).all()
+    np.testing.assert_array_equal(shown["annualised volatility"].to_numpy(),
+                                  pf.asset_stats(r)["annualised volatility"].to_numpy())
+    texts = " ".join(m.value for m in _tab(app, "Data").markdown)
+    assert "no single ticker limits the common period" in texts and start_by == [] and end_by == []
+    corr = pd.concat(_chart_frames(_charts(_tab(app, "Data"))[0]))
+    assert len(corr) == len(DEFAULT_TICKERS) ** 2
+    app.radio(key="portfolio").set_value("Minimum-norm").run()
+    texts = " ".join(m.value for m in _tab(app, "Data").markdown)
+    assert "F-F_Research_Data_5_Factors_2x3_daily.csv" in texts
+    assert str(pf.load_ff_factors("FF5")[0].index[-1].date()) in texts
+
+
+def test_app_short_window_note(app):
+    assert not any("return days for" in i.value for i in app.info)          # default 2021-2025 range: no note
+    seed = pd.read_csv(SEED, index_col=0, parse_dates=True)
+    days = len(seed.loc["2025-09-01":"2025-12-31", DEFAULT_TICKERS].dropna()) - 1
+    assert days < 252
+    app.date_input(key="start_date").set_value(date(2025, 9, 1))
+    app.button(key="compute").click().run()
+    _no_errors(app)
+    assert any(i.value == f"{days} return days for 8 stocks: weights estimated from short periods are noisy and "
+                          f"can change a lot with the dates." for i in app.info), [i.value for i in app.info]
+
+
+def test_app_download_button_and_capital_caption(app):
+    buttons = [e for e in _walk(app.tabs[0]) if getattr(e, "type", "") == "download_button"]
+    assert len(buttons) == 1
+    assert "$100,000" in [c.value for c in app.sidebar.caption]
+    alloc = next(d.value for d in app.tabs[0].dataframe if "shares" in d.value.columns)
+    assert "actual weight" in alloc.columns and "weight" not in alloc.columns
+
+
+def _allocation(weights, capital=100_000):
+    prices, *_ = pf.last_prices(list(weights.index), DEFAULT_END, cache_path=SEED)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return pf.allocate_shares(weights, prices, capital)
+
+
+def test_results_csv_gmvp():
+    r, mu, Sigma = _seed_moments()
+    w = pd.Series(pf.gmvp_weights(Sigma), index=r.columns)
+    positions, cash = _allocation(w)
+    out = pd.read_csv(io.StringIO(views.results_csv(positions, cash)), index_col=0)
+    stocks = out.drop(index=views.CASH_LABEL)
+    np.testing.assert_array_equal(stocks.loc[r.columns, "target weight"].to_numpy(), w.to_numpy())
+    np.testing.assert_array_equal(stocks.loc[r.columns, "shares"].to_numpy(), positions.loc[r.columns, "shares"])
+    assert out.loc[views.CASH_LABEL, "value"] == cash and np.isnan(out.loc[views.CASH_LABEL, "target weight"])
+    assert list(out.columns) == ["target weight", "price", "shares", "value", "actual weight"]
+    assert views.results_filename("GMVP", None, date(2021, 1, 5), date(2025, 12, 31)) == \
+        "gmvp_2021-01-05_2025-12-31.csv"
+
+
+def test_results_csv_min_norm_has_cash_line():
+    r = _library_returns()
+    F, rf, excess = pf.factor_inputs(r, "FF5")
+    B, *_ = pf.estimate_loadings(excess, F, True)
+    w = pd.Series(pf.minimum_norm_weights(B, "HML"), index=r.columns)
+    table = pf.weightage_table(w.to_numpy(), list(r.columns))
+    positions, cash = _allocation(w)
+    csv = views.results_csv(positions, cash, table.loc[views.CASH_LABEL, "weight (% of capital)"])
+    out = pd.read_csv(io.StringIO(csv), index_col=0)
+    np.testing.assert_array_equal(out.loc[r.columns, "target weight"].to_numpy(), w.to_numpy())
+    assert out.loc[views.CASH_LABEL, "target weight"] == table.loc[views.CASH_LABEL, "weight (% of capital)"]
+    assert out.loc[views.CASH_LABEL, "value"] == cash
+    assert views.results_filename("Minimum-norm", "HML", date(2021, 1, 5), date(2025, 12, 31)) == \
+        "minimum-norm-HML_2021-01-05_2025-12-31.csv"
+
+
+# ======================================================================== phase 3 polish
+def test_zero_share_warning_text():
+    prices = pd.Series([200.0, 400.0, 300.0], index=["AAPL", "MSFT", "KO"])
+    one = _warn_msgs(lambda: pf.allocate_shares(pd.Series([0.999, 0.001], index=["AAPL", "MSFT"]), prices[:2],
+                                                1_000))
+    assert messages.explain_warning(one[0]) == ("At this capital, the target position in MSFT is smaller than one "
+                                                "share, so it is not held.")
+    two = _warn_msgs(lambda: pf.allocate_shares(pd.Series([0.998, 0.001, 0.001], index=prices.index), prices, 1_000))
+    assert messages.explain_warning(two[0]) == ("At this capital, the target positions in MSFT and KO are each "
+                                                "smaller than one share, so they are not held.")
+
+
+def test_allocation_table_and_colouring():
+    positions = pd.DataFrame({"target weight": [0.6, -0.2], "price": [100.0, 50.0], "shares": [600.0, -400.0],
+                              "value": [60_000.0, -20_000.0], "weight": [0.6, -0.2]}, index=["AAPL", "NVDA"])
+    t = views.allocation_table(positions)
+    assert list(t.columns) == ["target weight", "price", "shares", "value", "actual weight"]
+    assert views.allocation_styles(t.loc["AAPL"]) == [""] * 5
+    styles = dict(zip(t.columns, views.allocation_styles(t.loc["NVDA"])))
+    assert styles["price"] == ""
+    assert all(styles[c] == views.RED for c in ["target weight", "shares", "value", "actual weight"])
+
+
+def test_money_format():
+    assert views.money(100_000) == "$100,000"
+    assert views.money(27_317.41) == "$27,317.41"
+    assert views.money(-44_097.31, cents=True) == "-$44,097.31"
+    assert views.money(37_034.4, signed=True, cents=False) == "+$37,034"
+    assert views.money(316.1, cents=True) == "$316.10"
+    assert views.money(-0.001, cents=True) == "$0.00"

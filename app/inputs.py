@@ -14,6 +14,7 @@ from pathlib import Path
 import streamlit as st
 
 import portfolio as pf
+from views import money
 
 DEFAULT_TICKERS = ["AAPL", "MSFT", "JPM", "XOM", "JNJ", "PG", "KO", "NVDA"]
 DEFAULT_START, DEFAULT_END = date(2021, 1, 1), date(2025, 12, 31)
@@ -117,5 +118,6 @@ def sidebar(factor_names):
 
     sb.header("Allocation")
     settings["capital"] = sb.number_input("Capital", value=100_000.0, min_value=1.0, step=10_000.0, key="capital")
+    sb.caption(money(settings["capital"]))                 # number_input cannot show $ or thousands separators
     settings["whole_shares"] = sb.checkbox("Whole shares only", value=True, key="whole_shares")
     return st.session_state["request"], settings

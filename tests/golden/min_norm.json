@@ -158,6 +158,22 @@
  "capital": 100000,
  "tracking_error_in_sample": 0.19615714568644027,
  "tracking_corr_in_sample": 0.6078821577303756,
+ "intercept_annual": -0.1879380591482177,
+ "intercept_contributions": {
+  "NVDA": -0.2098647237826419,
+  "XOM": 0.021272390495629998,
+  "JPM": 0.011706354014616465,
+  "PG": -0.011580373826606875,
+  "KO": -0.002901266058324508,
+  "AAPL": 0.00129635587844325,
+  "MSFT": 0.0010827313973543612,
+  "JNJ": 0.0010504727333115035
+ },
+ "growth_final": {
+  "portfolio": 0.48480818518010216,
+  "factor": 1.3603162003948988,
+  "portfolio minus intercept": 1.235553293880081
+ },
  "weightage": {
   "index": [
    "JPM",

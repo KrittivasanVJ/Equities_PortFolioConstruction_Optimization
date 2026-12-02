@@ -10,6 +10,7 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+import pandas as pd
 
 from .gmvp import ILL_CONDITIONED
 
@@ -162,3 +163,44 @@ def tangency_weights(mu, Sigma, rf=0.0, periods=TRADING_DAYS):
                          f"upper branch.")
     v_ex = np.linalg.solve(Sigma, mu - rf_d * np.ones(len(mu)))   # Sigma^{-1} (mu - rf 1)
     return v_ex / v_ex.sum(), lam_tan
+
+
+def efficient_frontier(mu, Sigma, n_points=300, periods=TRADING_DAYS):
+    """The analytical frontier in annualised volatility / return, framed as in notebook 03, A6.
+
+    sigma^2(m) = (C m^2 - 2 A m + B) / D for each daily expected return m. The frame is 1.3 x the most volatile
+    stock's annualised volatility; the upper (efficient) branch runs from the GMVP to the frame edge, the lower
+    (inefficient) branch from the frame edge back to the GMVP, n_points each, as in A6's plot.
+
+    Returns:
+        dict with "upper" and "lower" (DataFrames with "volatility" and "expected return", annualised), "x_max"
+        (the frame's volatility limit), "y_range" ((low, high) return limits of the frame, as in A6) and "gmvp"
+        ((volatility, expected return) of the frontier tip).
+    """
+    A_, B_, C_, D_ = _abcd(mu, Sigma)
+    mu = np.asarray(mu, dtype=float); Sigma = np.asarray(Sigma, dtype=float)
+    ann_ = np.sqrt(periods)
+    var_frontier = lambda m: (C_ * m ** 2 - 2 * A_ * m + B_) / D_
+    sigma_d = np.sqrt(np.diag(Sigma))
+    x_max = 1.3 * float(sigma_d.max() * ann_)
+    v_max_d = (x_max / ann_) ** 2
+    disc = A_ ** 2 - C_ * (B_ - D_ * v_max_d)
+    m_hi, m_lo = (A_ + np.sqrt(disc)) / C_, (A_ - np.sqrt(disc)) / C_
+    m_up, m_dn = np.linspace(A_ / C_, m_hi, n_points), np.linspace(m_lo, A_ / C_, n_points)
+    branch = lambda m: pd.DataFrame({"volatility": np.sqrt(var_frontier(m) * periods), "expected return": m * periods})
+    y_lo = min(m_lo, mu.min(), 0) * periods * 1.05 - 0.02
+    y_hi = max(m_hi, mu.max()) * periods * 1.05
+    return {"upper": branch(m_up), "lower": branch(m_dn), "x_max": x_max, "y_range": (float(y_lo), float(y_hi)),
+            "gmvp": (float(np.sqrt(periods / C_)), float(A_ / C_ * periods))}
+
+
+def lambda_grid(lo=0.5, hi=10_000, n=81):
+    """Log-spaced risk-aversion grid from lo to hi (notebook 03, A5 uses np.logspace(0, 4, 50))."""
+    return np.logspace(np.log10(lo), np.log10(hi), n)
+
+
+def weights_path(mu, Sigma, lambdas):
+    """Mean-variance weights for each lambda (notebook 03, A5: W_grid); one row per lambda, one column per stock."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")                             # the same condition warning once per lambda
+        return np.array([mean_variance_weights(mu, Sigma, lam_) for lam_ in lambdas])

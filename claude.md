@@ -22,6 +22,13 @@ code: the reusable logic lives in the `src/portfolio/` package.
   point, `inputs.py` sidebar and validation, `views.py` tables and charts,
   `messages.py` plain-language versions of the library's errors and warnings
   (every mapped fragment is triggered from the library in `tests/test_app.py`).
+  Tabs: Weights, Risk and return, Charts, Data; Charts and Data are drawn only
+  while open (`st.tabs(..., on_change="rerun")`). Library results and finished
+  Vega-Lite chart specs are cached with `st.cache_data` under a small data key
+  (tickers, dates, cache file and its mtime) plus the relevant settings; marks
+  that follow a setting (the chosen point, the lambda marker) are named
+  datasets filled in at draw time, so changing lambda never rebuilds a chart.
+- `docs/screenshots/`: app screenshots for the README.
 - App price cache: `data/app_prices.csv` (gitignored), so the app never
   re-bases the notebooks' `data/prices.csv`. Seeded on first use from
   `data/prices.csv` if present, otherwise from the committed
