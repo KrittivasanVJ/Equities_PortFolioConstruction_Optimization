@@ -18,7 +18,16 @@ code: the reusable logic lives in the `src/portfolio/` package.
   values exported from the notebooks). Runs offline; never writes to `data/`.
 - `scripts/export_golden.py`: regenerates `tests/golden/` by executing the
   notebooks' own code on the fixtures.
-- `app/` (to come): the Streamlit app.
+- `app/`: the Streamlit app (`streamlit run app/app.py`): `app.py` entry
+  point, `inputs.py` sidebar and validation, `views.py` tables and charts,
+  `messages.py` plain-language versions of the library's errors and warnings
+  (every mapped fragment is triggered from the library in `tests/test_app.py`).
+- App price cache: `data/app_prices.csv` (gitignored), so the app never
+  re-bases the notebooks' `data/prices.csv`. Seeded on first use from
+  `data/prices.csv` if present, otherwise from the committed
+  `data/seed_prices.csv` (identical to `tests/fixtures/prices_default.csv`,
+  checked by a test). `PORTFOLIO_APP_CACHE` overrides the path (the tests use it).
+- `requirements.txt`: versions pinned with `==` to the tested venv.
 
 ## Library and app rules
 - App code contains no portfolio math: it imports everything from

@@ -237,3 +237,30 @@ def load_returns(tickers, start, end, cache_path=None):
     _check_sample_size(returns, start_ts, end_ts)                                        # 8. guards
     returns.index.name = "Date"
     return returns
+
+
+def last_prices(tickers, end, cache_path=None):
+    """The last cached adjusted close of each ticker on or before `end` (for turning weights into shares).
+
+    Args:
+        tickers: ticker symbols (cleaned with clean_tickers); they must already be in the cache.
+        end: the last date to consider.
+        cache_path: path of the CSV cache; None means the module's CACHE_PATH, looked up at call time.
+
+    Returns:
+        (prices, price_date, last_available): the prices (pd.Series) on the last date on or before `end` on which
+        every ticker has a price, that date, and the last date on which every ticker has a price in the whole cache.
+
+    Raises:
+        ValueError: a ticker is not in the cache, or no common price exists on or before `end`.
+    """
+    tickers = clean_tickers(tickers)
+    cache = read_cache(cache_path)
+    missing = [t for t in tickers if t not in cache.columns]
+    if missing:
+        raise ValueError(f"No cached prices for {missing}; load their returns first.")
+    common = cache[tickers].dropna()
+    upto = common.loc[:pd.Timestamp(end)]
+    if upto.empty:
+        raise ValueError(f"No common cached price for {tickers} on or before {pd.Timestamp(end).date()}.")
+    return upto.iloc[-1], upto.index[-1], common.index[-1]

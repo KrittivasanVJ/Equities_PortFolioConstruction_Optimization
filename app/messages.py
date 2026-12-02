@@ -1,0 +1,129 @@
+"""Turn the library's ValueError messages and warnings into plain sentences for the app.
+
+Each rule is (fragment, explanation). The fragment is a piece of the library's own message; the first rule whose
+fragment occurs in the message wins, so more specific fragments come first. tests/test_app.py triggers every
+fragment from the library, so a reworded library message cannot silently stop matching. An unknown message is
+shown as the library's own text.
+"""
+from __future__ import annotations
+
+import re
+
+# ---------------------------------------------------------------- errors (ValueError)
+ERROR_RULES = [
+    ("at least as many stocks",
+     "The minimum-norm portfolio needs at least as many stocks as factors: {detail}. Add stocks, or switch to the "
+     "FF3 model (3 factors)."),
+    ("outside the factor data",
+     "The Fama-French factor data covers {detail}. For the minimum-norm portfolio, choose dates inside that range."),
+    ("B B' is",
+     "The selected stocks' factor loadings are linearly dependent, so the target exposures cannot be met. Remove "
+     "duplicate or very similar stocks."),
+    ("Unknown target factor", "The chosen target factor is not part of this factor model."),
+    ("Unknown factor model", "Unknown factor model; choose FF5 or FF3."),
+    ("is not above the GMVP's",
+     "That target return is not reachable: it must be above the minimum-variance portfolio's expected return "
+     "({detail}). Choose a higher target."),
+    ("is below the GMVP's",
+     "That target risk is not reachable: it must be above the minimum-variance portfolio's volatility ({detail}). "
+     "Choose a higher target."),
+    ("lam must be", "The risk aversion must be a number greater than zero."),
+    ("must be before", "The start date must be before the end date."),
+    ("is in the future", "The start date is in the future."),
+    ("No tickers supplied", "Add at least two tickers."),
+    ("At least 2 tickers with data are needed",
+     "At least two tickers with price data are needed; only {detail} returned data. Add more tickers."),
+    ("trading days of returns remain",
+     "The period is too short: you have {days} trading days of returns after aligning the stocks, at least "
+     "{minimum} are needed. Choose an earlier start date or remove stocks with a short history."),
+    ("is not greater than the number of tickers",
+     "There must be more trading days than tickers, otherwise the covariance matrix cannot be inverted: you have "
+     "{days} trading days of returns for {tickers} tickers. Use a longer period or fewer tickers."),
+    ("No cached prices for", "Prices for some tickers are not available yet; press Compute to load them."),
+    ("No common cached price", "No common price is available on or before the end date for the allocation."),
+    # generic: last, because other messages (e.g. the too-few-days one) also contain the word
+    ("singular",
+     "The covariance matrix is singular: some selected stocks move (almost) identically, for example a duplicate "
+     "listing. Remove one of them or use a longer period."),
+]
+
+# ---------------------------------------------------------------- warnings
+WARNING_RULES = [
+    ("No price data returned for",
+     "No price data for {detail} (invalid ticker, delisted, or no data in the period); dropped."),
+    ("No prices for", "No prices for {detail} in the chosen period; dropped."),
+    ("have shorter price history",
+     "The sample starts later than requested because some tickers have a shorter price history: {detail}."),
+    ("stock-return dates have no factor data",
+     "Some trading days have no Fama-French factor data and were left out of the factor regressions."),
+    ("ill-conditioned",
+     "The covariance matrix is ill-conditioned: the weights are very sensitive to small changes in the data."),
+    ("round to 0 whole shares",
+     "At this capital, {detail} cannot buy even one whole share; those positions are not held. Increase the "
+     "capital or allow fractional shares."),
+    ("is unreadable", "The price cache could not be read and was ignored; prices will be downloaded again."),
+]
+
+ERROR_FRAGMENTS = [f for f, _ in ERROR_RULES]
+WARNING_FRAGMENTS = [f for f, _ in WARNING_RULES]
+
+
+def _fields(fragment, msg):
+    """The specific values (numbers, dates, tickers) taken from the library message for the explanation.
+
+    Returns a dict of format fields, or None if the message no longer has the expected shape (the caller then
+    shows the library's own message, so no value is ever lost).
+    """
+    if fragment == "at least as many stocks":
+        m = re.search(r"K = (\d+) factors but only M = (\d+) stocks", msg)
+        return m and {"detail": f"the factor model has {m.group(1)} factors but only {m.group(2)} stocks have data"}
+    if fragment == "outside the factor data":
+        m = re.search(r"factor data \((\S+) to (\S+)\)", msg)
+        return m and {"detail": f"{m.group(1)} to {m.group(2)}"}
+    if fragment in ("is not above the GMVP's", "is below the GMVP's"):
+        m = re.search(r"GMVP's (\S+?%)", msg)
+        return m and {"detail": m.group(1)}
+    if fragment == "At least 2 tickers with data are needed":
+        m = re.search(r"got (\[.*?\])", msg)
+        return m and {"detail": m.group(1)}
+    if fragment == "trading days of returns remain":
+        m = re.search(r"Only (\d+) trading days of returns remain.*?at least (\d+) are required", msg)
+        return m and {"days": m.group(1), "minimum": m.group(2)}
+    if fragment == "is not greater than the number of tickers":
+        m = re.search(r"(\d+) trading days is not greater than the number of tickers \((\d+)\)", msg)
+        return m and {"days": m.group(1), "tickers": m.group(2)}
+    if fragment in ("No price data returned for", "No prices for", "round to 0 whole shares", "have shorter price history"):
+        m = re.findall(r"\[(.*?)\]", msg)
+        return {"detail": ", ".join(x.replace("'", "") for x in m)} if m else None
+    return None
+
+
+def _explain(rules, msg):
+    for fragment, text in rules:
+        if fragment in msg:
+            if "{" not in text:
+                return text
+            fields = _fields(fragment, msg)
+            return text.format(**fields) if fields else msg      # unexpected shape: the library's own message
+    return msg
+
+
+def explain_error(exc_or_msg):
+    """Plain-language version of a library ValueError (or its message)."""
+    return _explain(ERROR_RULES, str(exc_or_msg))
+
+
+def explain_warning(msg):
+    """Plain-language version of a library warning message."""
+    return _explain(WARNING_RULES, str(msg))
+
+
+def download_failed(exc):
+    """Message for an unexpected (non-ValueError) failure while loading data, typically a network problem."""
+    return (f"The data could not be loaded ({type(exc).__name__}: {exc}). Check the internet connection, or choose "
+            f"tickers and dates that are already cached.")
+
+
+def matching_fragment(msg, rules):
+    """The fragment of `rules` that matches `msg` (None if no rule matches); used by the tests."""
+    return next((f for f, _ in rules if f in str(msg)), None)

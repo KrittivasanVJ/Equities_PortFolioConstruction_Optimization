@@ -88,3 +88,9 @@ def weightage_table(w, names, capital=100_000):
     })
     weightage.loc["Total"] = [alloc.sum(), alloc.sum() * CAPITAL, ""]
     return weightage
+
+
+def achieved_exposures(B, w):
+    """Factor exposures B w actually achieved by weights w (one per factor; e_k for an exact mimicking portfolio)."""
+    index = list(B.index) if isinstance(B, pd.DataFrame) else None
+    return pd.Series(np.asarray(B, dtype=float) @ np.asarray(w, dtype=float), index=index, name="achieved exposure")

@@ -156,6 +156,8 @@
  ],
  "cash": 0.2657153444181428,
  "capital": 100000,
+ "tracking_error_in_sample": 0.19615714568644027,
+ "tracking_corr_in_sample": 0.6078821577303756,
  "weightage": {
   "index": [
    "JPM",

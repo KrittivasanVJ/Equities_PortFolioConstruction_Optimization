@@ -3,3 +3,4 @@ __pycache__/
 .ipynb_checkpoints/
 data/prices.csv
 .pytest_cache/
+data/app_prices.csv
