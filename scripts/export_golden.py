@@ -112,6 +112,9 @@ def main():
                 "add_intercept": n["ADD_INTERCEPT"], "B": [arr(row) for row in n["Bm"]], "alpha": arr(n["alpha"]),
                 "r2": arr(n["r2"]), "weights_by_factor": {f: arr(n["W_all"][f]) for f in n["fnames"]},
                 "weights_target": arr(n["w_mn"]), "cash": float(n["cash"]), "capital": n["CAPITAL"],
+                # 04 A7: in-sample tracking of the target factor (te is the daily std; annualised as in the notebook)
+                "tracking_error_in_sample": float(n["te"]) * float(np.sqrt(252)),
+                "tracking_corr_in_sample": float(n["corr_p"]),
                 "weightage": {"index": list(wt.index), "weight": arr(wt.iloc[:, 0]), "dollars": arr(wt.iloc[:, 1]),
                               "position": list(wt["position"]), "dollars_column": wt.columns[1]}}
 

@@ -119,3 +119,21 @@ def estimate_loadings(excess, factors, add_intercept=True):
     r2 = pd.Series(1 - (resid ** 2).sum(axis=0) / ((Y - Y.mean(axis=0)) ** 2).sum(axis=0), index=excess.columns,
                    name="R^2")
     return B_, alpha, r2, pd.DataFrame(resid, index=excess.index, columns=excess.columns)
+
+
+def factor_inputs(returns, model="FF5", data_dir=None):
+    """Factor returns, RF and excess returns aligned with `returns`, as in the notebooks' step 1f.
+
+    Args:
+        returns: daily simple returns, dates x stocks.
+        model: "FF5" or "FF3".
+        data_dir: folder with the factor files; None means the module's DATA_DIR.
+
+    Returns:
+        (F, rf, excess): factor returns (dates x factors), the risk-free rate and the excess returns, all on the
+        dates present in both the returns and the factor data. Coverage is NOT checked here: call
+        check_factor_coverage first if the dates may lie outside the factor data.
+    """
+    factors_all, rf_all = load_ff_factors(model, data_dir)
+    excess = excess_returns(returns, rf_all)
+    return factors_all.loc[excess.index], rf_all.loc[excess.index], excess

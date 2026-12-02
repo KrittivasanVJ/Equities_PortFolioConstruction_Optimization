@@ -78,3 +78,42 @@ def allocate_shares(weights, prices, capital, whole_shares=True):
     positions = pd.DataFrame({"target weight": w, "price": p, "shares": shares + 0.0, "value": value + 0.0,
                               "weight": value / capital})
     return positions, float(capital - value.sum())
+
+
+# ---------------------------------------------------------------- helpers for the app (phase 2)
+def estimate_moments(returns):
+    """Daily mean vector and covariance matrix, exactly as the notebooks compute them (Part 1, step 1e).
+
+    Args:
+        returns: daily returns, dates x stocks, without missing values.
+
+    Returns:
+        (mu, Sigma): returns.mean() and returns.cov() as numpy arrays.
+    """
+    return returns.mean().to_numpy(), returns.cov().to_numpy()
+
+
+def equal_weights(n):
+    """The equal-weight benchmark: n weights of 1/n."""
+    return np.full(n, 1.0 / n)
+
+
+def exposure(w):
+    """Net exposure sum(w) and gross exposure sum(|w|) of a set of weights."""
+    w = np.asarray(w, dtype=float)
+    return {"net": float(w.sum()), "gross": float(np.abs(w).sum())}
+
+
+def portfolio_returns(returns, w):
+    """Daily portfolio returns w'r_t with constant weights (dates x stocks table times the weight vector)."""
+    return pd.Series(returns.to_numpy() @ np.asarray(w, dtype=float), index=returns.index, name="portfolio")
+
+
+def tracking_stats(portfolio, benchmark):
+    """Annualised tracking error and correlation of a daily return series against a benchmark (notebook 04, A7).
+
+    Returns:
+        dict with "tracking error" (std of the daily difference, ddof = 1, x sqrt(252)) and "correlation".
+    """
+    rp, fk = np.asarray(portfolio, dtype=float), np.asarray(benchmark, dtype=float)
+    return {"tracking error": float(np.std(rp - fk, ddof=1)) * ann, "correlation": float(np.corrcoef(rp, fk)[0, 1])}
