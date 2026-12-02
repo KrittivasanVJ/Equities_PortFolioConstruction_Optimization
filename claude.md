@@ -2,8 +2,34 @@
 
 ## Goal
 Implement three portfolio construction methods in Jupyter notebooks, using
-closed-form analytical solutions. A Streamlit app will be built later on top
-of the same code, so keep reusable logic in `src/portfolio_lib.py`.
+closed-form analytical solutions. A Streamlit app is built on top of the same
+code: the reusable logic lives in the `src/portfolio/` package.
+
+## Layout
+- `notebooks/` 01 to 05: the reference explanations. Notebooks 02 to 05 are
+  self-contained (they copy their functions verbatim and do not import any
+  project module); notebook 01 imports `src/portfolio_lib.py`.
+- `src/portfolio/`: the library the app imports (data, factors, gmvp,
+  mean_variance, min_norm, metrics, backtest). Its functions are copies of
+  the notebooks' latest versions, with notebook settings turned into
+  arguments. Pure: no printing, plotting or Streamlit.
+- `src/portfolio_lib.py`: compatibility layer for notebook 01 only.
+- `tests/`: pytest suite (`tests/fixtures/` frozen prices, `tests/golden/`
+  values exported from the notebooks). Runs offline; never writes to `data/`.
+- `scripts/export_golden.py`: regenerates `tests/golden/` by executing the
+  notebooks' own code on the fixtures.
+- `app/` (to come): the Streamlit app.
+
+## Library and app rules
+- App code contains no portfolio math: it imports everything from
+  `src/portfolio` and only handles inputs, layout and display.
+- Import the library as `portfolio` with `src/` on `sys.path` (as notebook 01
+  does), in the tests and in the app; never as `src.portfolio`.
+- The app and the tests never import `portfolio_lib` (it exists only for
+  notebook 01; the one exception is the import-name test).
+- The notebooks stay self-contained. The parity tests (`pytest`) keep them in
+  sync with the library: after changing a notebook's functions, rerun
+  `scripts/export_golden.py` and `pytest`, and update `src/portfolio/` to match.
 
 ## Conventions (follow in every notebook)
 - Data: adjusted close prices from yfinance. Daily simple returns.

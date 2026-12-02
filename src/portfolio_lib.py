@@ -1,131 +1,50 @@
-"""Reusable data-loading and moment-estimation logic for the portfolio project.
+"""Compatibility layer for notebook 01 ONLY. Do not import it from the app or the tests.
 
-This module is deliberately *pure*: it never prints. Anything the caller should
-know about (dropped tickers, trimmed samples) is raised through
-``warnings.warn`` so a notebook can record it with ``warnings.catch_warnings``
-and the Streamlit app can capture and display it. Unrecoverable problems raise
-``ValueError``.
+Notebook 01 was written against an earlier version of this module and prints some of its exact messages. Everything
+here is a thin layer over the ``portfolio`` package (``src/portfolio/``), except where notebook 01's output depends
+on the older behaviour:
 
-Conventions (see CLAUDE.md): adjusted close prices, daily simple returns,
-daily moments (annualise only for display).
+* ``load_returns`` reuses the package's request validation, cache lookup, download and merge steps, but keeps the
+  older guards and messages (it accepts a single ticker, says "None of the requested tickers returned data" when
+  nothing is valid, and words the sample-size errors as before);
+* ``estimate_moments`` and ``gmvp`` are kept as they were (``gmvp`` with its original messages).
+
+New code (the app, the tests) imports ``portfolio`` directly. Pure: no printing; problems are signalled with
+``warnings.warn`` or ``ValueError``.
 """
 from __future__ import annotations
 
-import contextlib
-import gc
-import logging
 import warnings
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yfinance as yf
+import yfinance as yf  # noqa: F401  (notebook 01 patches portfolio_lib.yf.download; it is the same module object)
+
+from portfolio import data as _data
+from portfolio.data import (CACHE_TOLERANCE_DAYS, MIN_TRADING_DAYS, clean_tickers, covers, download_close,
+                            read_cache, to_naive_dates)
 
 DEFAULT_TICKERS = ["AAPL", "MSFT", "JPM", "XOM", "JNJ", "PG", "KO", "NVDA"]
 DEFAULT_START = "2021-01-01"
 DEFAULT_END = "2025-12-31"
+DEFAULT_CACHE_PATH = _data.CACHE_PATH
 
-MIN_TRADING_DAYS = 60
-# A cached column "covers" a request if its first/last price is within this many
-# calendar days of the requested start/end (absorbs weekends and market holidays).
-CACHE_TOLERANCE_DAYS = 4
-DEFAULT_CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "prices.csv"
+# Above this condition number the solve loses ~10 of the 16 digits of double precision.
+ILL_CONDITIONED_THRESHOLD = 1e10
 
+# Older names, kept as aliases of the package's identical functions.
+download_adjusted_close = download_close
+_normalize_tickers = clean_tickers
+_to_naive_dates = to_naive_dates
+_read_cache = read_cache
+_covers = covers
 
-# --------------------------------------------------------------------------- #
-# helpers
-# --------------------------------------------------------------------------- #
-def _normalize_tickers(tickers) -> list[str]:
-    """Strip, upper-case and de-duplicate while preserving order."""
-    if isinstance(tickers, str):
-        tickers = [tickers]
-    seen, out = set(), []
-    for t in tickers:
-        t = str(t).strip().upper()
-        if t and t not in seen:
-            seen.add(t)
-            out.append(t)
-    return out
+__all__ = ["DEFAULT_TICKERS", "DEFAULT_START", "DEFAULT_END", "MIN_TRADING_DAYS", "CACHE_TOLERANCE_DAYS",
+           "DEFAULT_CACHE_PATH", "ILL_CONDITIONED_THRESHOLD", "download_adjusted_close", "load_returns",
+           "estimate_moments", "gmvp"]
 
 
-@contextlib.contextmanager
-def _quiet_yfinance():
-    """yfinance reports failed tickers through its own logger; keep this module silent."""
-    logger = logging.getLogger("yfinance")
-    previous = logger.disabled
-    logger.disabled = True
-    try:
-        yield
-    finally:
-        logger.disabled = previous
-
-
-def _to_naive_dates(index: pd.Index) -> pd.DatetimeIndex:
-    idx = pd.DatetimeIndex(index)
-    if idx.tz is not None:
-        idx = idx.tz_localize(None)
-    return idx.normalize()
-
-
-def download_adjusted_close(tickers, start, end) -> pd.DataFrame:
-    """Adjusted close prices for ``tickers``; both ``start`` and ``end`` are inclusive.
-
-    Tickers for which Yahoo returns no data are simply absent from the result
-    (the caller decides how to report them). Returns an empty frame if nothing came back.
-    """
-    tickers = list(tickers)
-    start, end = pd.Timestamp(start), pd.Timestamp(end)
-    with _quiet_yfinance(), warnings.catch_warnings():
-        # yfinance leaves its internal tz-cache sqlite connections to the garbage collector,
-        # which emits "unclosed database" ResourceWarnings. They are not about the caller's
-        # data, so collect now (inside this block) and drop them before they reach the app.
-        warnings.simplefilter("ignore", ResourceWarning)
-        raw = yf.download(
-            tickers,
-            start=start.strftime("%Y-%m-%d"),
-            # yfinance treats `end` as EXCLUSIVE -> add a day so `end` itself is included.
-            end=(end + pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
-            auto_adjust=True,  # explicit: 'Close' is then the split/dividend-adjusted price
-            progress=False,
-        )
-        gc.collect()
-    if raw is None or raw.empty:
-        return pd.DataFrame()
-
-    close = raw["Close"]
-    if isinstance(close, pd.Series):  # defensive: single-ticker shape
-        close = close.to_frame(tickers[0])
-    close = close.dropna(axis=1, how="all")
-    close.index = _to_naive_dates(close.index)
-    close.index.name = "Date"
-    return close
-
-
-def _read_cache(path: Path) -> pd.DataFrame:
-    if not path.exists():
-        return pd.DataFrame()
-    try:
-        cache = pd.read_csv(path, index_col=0, parse_dates=True)
-    except (ValueError, pd.errors.ParserError, pd.errors.EmptyDataError) as exc:
-        warnings.warn(f"Price cache {path.name} is unreadable ({exc}); ignoring it.", stacklevel=3)
-        return pd.DataFrame()
-    cache.index = _to_naive_dates(cache.index)
-    cache.index.name = "Date"
-    return cache.sort_index()
-
-
-def _covers(column: pd.Series, start: pd.Timestamp, end: pd.Timestamp) -> bool:
-    """True if a cached price column spans [start, end] (within the holiday tolerance)."""
-    s = column.dropna()
-    if s.empty:
-        return False
-    tol = pd.Timedelta(days=CACHE_TOLERANCE_DAYS)
-    return bool(s.index[0] <= start + tol and s.index[-1] >= end - tol)
-
-
-# --------------------------------------------------------------------------- #
-# public API
-# --------------------------------------------------------------------------- #
 def load_returns(tickers, start, end, cache_path=None) -> pd.DataFrame:
     """Daily simple returns of adjusted close prices for ``tickers`` over [start, end].
 
@@ -139,58 +58,16 @@ def load_returns(tickers, start, end, cache_path=None) -> pd.DataFrame:
     Returns a DataFrame indexed by date with one column per (valid) ticker.
     """
     cache_path = Path(cache_path) if cache_path is not None else DEFAULT_CACHE_PATH
+    # 1-5: the package's steps (validation, cache lookup, download of what is missing, merge, invalid tickers)
+    tickers, start_ts, end_ts, end_eff = _data._validate_request(tickers, start, end)
+    cache = read_cache(cache_path)
+    need = _data._missing_from_cache(cache, tickers, start_ts, end_eff)
+    cache, invalid = _data._download_and_merge(cache, need, start_ts, end_eff, cache_path)
 
-    tickers = _normalize_tickers(tickers)
-    if not tickers:
-        raise ValueError("No tickers supplied.")
-    start_ts, end_ts = pd.Timestamp(start).normalize(), pd.Timestamp(end).normalize()
-    if start_ts >= end_ts:
-        raise ValueError(f"Start date {start_ts.date()} must be before end date {end_ts.date()}.")
-    today = pd.Timestamp.today().normalize()
-    if start_ts > today:
-        raise ValueError(f"Start date {start_ts.date()} is in the future.")
-    end_eff = min(end_ts, today)  # a future end date can never be "covered" by the cache
-
-    # ---- cache lookup -------------------------------------------------------
-    cache = _read_cache(cache_path)
-    need = [t for t in tickers if t not in cache.columns or not _covers(cache[t], start_ts, end_eff)]
-    # NOTE: a ticker whose history starts well after `start` (e.g. a recent IPO) is never
-    # "covered", so it is re-downloaded on every call. That is acceptable for this project.
-
-    invalid: list[str] = []
-    if need:
-        # Download over the UNION of the requested range and what we already hold for these
-        # tickers, so the replacement column is never shorter than the one it replaces.
-        dl_start, dl_end = start_ts, end_eff
-        for t in need:
-            if t in cache.columns:
-                held = cache[t].dropna()
-                if not held.empty:
-                    dl_start, dl_end = min(dl_start, held.index[0]), max(dl_end, held.index[-1])
-
-        fresh = download_adjusted_close(need, dl_start, dl_end)
-        invalid = [t for t in need if t not in fresh.columns]
-        if invalid:
-            warnings.warn(
-                f"No price data returned for {invalid} (invalid ticker, delisted, or no data in "
-                f"range); dropped.",
-                stacklevel=2,
-            )
-        if not fresh.empty:
-            # Replace each refreshed ticker's WHOLE column; never splice old and new prices.
-            # Adjusted prices are back-adjusted every time a dividend/split occurs, so two
-            # downloads made at different times sit on different adjustment bases. Gluing them
-            # together would put a fake jump (a spurious return) at the seam.
-            cache = cache.drop(columns=[c for c in fresh.columns if c in cache.columns])
-            cache = cache.join(fresh, how="outer").sort_index()
-            cache_path.parent.mkdir(parents=True, exist_ok=True)
-            cache.to_csv(cache_path)
-
+    # 6-8: notebook 01's original slicing, guards and messages
     valid = [t for t in tickers if t not in invalid]
     if not valid:
         raise ValueError(f"None of the requested tickers returned data: {tickers}.")
-
-    # ---- slice, align, convert to returns -----------------------------------
     prices = cache[valid].loc[start_ts:end_ts]
     no_data = [t for t in valid if prices[t].dropna().empty]
     if no_data:
@@ -213,7 +90,6 @@ def load_returns(tickers, start, end, cache_path=None) -> pd.DataFrame:
             stacklevel=2,
         )
 
-    # ---- guards --------------------------------------------------------------
     n_days, n_tickers = returns.shape
     if n_days < MIN_TRADING_DAYS:
         raise ValueError(
@@ -248,12 +124,9 @@ def estimate_moments(returns: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     return mu, Sigma
 
 
-# Above this condition number the solve loses ~10 of the 16 digits of double precision.
-ILL_CONDITIONED_THRESHOLD = 1e10
-
-
 def gmvp(Sigma) -> np.ndarray:
-    """Global minimum-variance portfolio weights.
+    """Global minimum-variance portfolio weights (kept with its original messages; new code uses
+    ``portfolio.gmvp_weights``).
 
     Solves  min_w  w' Sigma w   s.t.  w' 1 = 1   in closed form:
 
