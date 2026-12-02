@@ -7,3 +7,5 @@ jupyter
 ipykernel
 nbformat
 nbconvert
+streamlit
+pytest

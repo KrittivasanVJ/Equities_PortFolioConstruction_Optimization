@@ -1,0 +1,25 @@
+"""portfolio: the library behind the Streamlit app.
+
+Every function behaves exactly like its counterpart in notebooks 02 to 05 (the parity tests in tests/ check this).
+Import it as ``portfolio`` with ``src/`` on ``sys.path``; never as ``src.portfolio``.
+"""
+from .backtest import METHODS, growth_path, perf_stats, rebalance_schedule, rolling_backtest, window_weights
+from .data import (CACHE_PATH, CACHE_TOLERANCE_DAYS, DATA_DIR, MIN_TRADING_DAYS, clean_tickers, covers,
+                   download_close, load_returns, read_cache, to_naive_dates)
+from .factors import FF_FILES, check_factor_coverage, estimate_loadings, excess_returns, load_ff_factors
+from .gmvp import ILL_CONDITIONED, gmvp_weights
+from .mean_variance import (lambda_for_target_return, lambda_for_target_vol, mean_variance_weights,
+                            tangency_weights)
+from .metrics import TRADING_DAYS, allocate_shares, annualised_stats, risk_contributions
+from .min_norm import minimum_norm_weights, unit_vector, weightage_table
+
+__all__ = [
+    "METHODS", "growth_path", "perf_stats", "rebalance_schedule", "rolling_backtest", "window_weights",
+    "CACHE_PATH", "CACHE_TOLERANCE_DAYS", "DATA_DIR", "MIN_TRADING_DAYS", "clean_tickers", "covers",
+    "download_close", "load_returns", "read_cache", "to_naive_dates",
+    "FF_FILES", "check_factor_coverage", "estimate_loadings", "excess_returns", "load_ff_factors",
+    "ILL_CONDITIONED", "gmvp_weights",
+    "lambda_for_target_return", "lambda_for_target_vol", "mean_variance_weights", "tangency_weights",
+    "TRADING_DAYS", "allocate_shares", "annualised_stats", "risk_contributions",
+    "minimum_norm_weights", "unit_vector", "weightage_table",
+]

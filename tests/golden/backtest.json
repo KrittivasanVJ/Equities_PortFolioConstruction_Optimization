@@ -1,0 +1,80 @@
+{
+ "source": "notebooks/05_backtest.ipynb (executed up to Part C on the fixture)",
+ "settings": {
+  "TICKERS": [
+   "AAPL",
+   "MSFT",
+   "JPM",
+   "XOM",
+   "JNJ",
+   "PG",
+   "KO",
+   "NVDA"
+  ],
+  "START": "2021-01-01",
+  "END": "2025-12-31",
+  "TRAIN_DAYS": 252,
+  "HOLD_DAYS": 21,
+  "LAM": 5.0,
+  "FACTOR_MODEL": "FF5",
+  "TARGET_FACTOR": "HML",
+  "ADD_INTERCEPT": true,
+  "COST_BPS": 0.0
+ },
+ "n_rebalances": 48,
+ "first_test_day": "2022-01-04",
+ "summary": {
+  "GMVP": {
+   "ann. return (arith.)": 0.066231777800313,
+   "geometric return": "+6.01%",
+   "volatility": 0.12554668178799255,
+   "Sharpe (RF = 0)": 0.5275470196190204,
+   "Sharpe (excess over RF)": 0.20064170104054233,
+   "max drawdown": -0.14281976196097923,
+   "avg turnover": 0.13530558876119486,
+   "avg gross exposure": 1.099787337300335
+  },
+  "Mean-variance (lambda = 5)": {
+   "ann. return (arith.)": 0.0039822662964913,
+   "geometric return": "-16.54%",
+   "volatility": 0.6054615840901425,
+   "Sharpe (RF = 0)": 0.006577240243038131,
+   "Sharpe (excess over RF)": -0.061211739743884525,
+   "max drawdown": -0.7424109577990585,
+   "avg turnover": 3.3895476859424436,
+   "avg gross exposure": 6.754129180300787
+  },
+  "Equal weight": {
+   "ann. return (arith.)": 0.19164659943686072,
+   "geometric return": "+19.54%",
+   "volatility": 0.16208749960721758,
+   "Sharpe (RF = 0)": 1.1823650799800909,
+   "Sharpe (excess over RF)": 0.9294131533177266,
+   "max drawdown": -0.2070266961615802,
+   "avg turnover": 0.0,
+   "avg gross exposure": 1.0
+  },
+  "Minimum-norm (HML)": {
+   "ann. return (arith.)": -0.16826158330968555,
+   "geometric return": "-18.85%",
+   "volatility": 0.28321828914713904,
+   "Sharpe (RF = 0)": -0.5941056413283728,
+   "Sharpe (excess over RF)": -0.5941056413283728,
+   "max drawdown": -0.6970341960233466,
+   "avg turnover": 1.3818214874478674,
+   "avg gross exposure": 2.69153912896871
+  },
+  "HML factor": {
+   "ann. return (arith.)": 0.038328143712574834,
+   "geometric return": "+2.88%",
+   "volatility": 0.1412677867149297,
+   "Sharpe (RF = 0)": 0.2713155249605406,
+   "Sharpe (excess over RF)": 0.2713155249605406,
+   "max drawdown": -0.2303850400190245,
+   "avg turnover": 0.0,
+   "avg gross exposure": NaN
+  }
+ },
+ "tracking_error": 0.25280899476674706,
+ "tracking_corr": 0.4531010073567886
+}
