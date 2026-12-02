@@ -3,7 +3,9 @@
 Every function behaves exactly like its counterpart in notebooks 02 to 05 (the parity tests in tests/ check this).
 Import it as ``portfolio`` with ``src/`` on ``sys.path``; never as ``src.portfolio``.
 """
-from .backtest import METHODS, growth_path, perf_stats, rebalance_schedule, rolling_backtest, window_weights
+from .backtest import (BENCHMARK, METHODS, backtest_summary, growth_drawdown, growth_path, in_sample_summary,
+                       min_norm_backtest, min_norm_backtest_inputs, perf_stats, predicted_vs_realised,
+                       rebalance_schedule, rolling_backtest, stock_backtest, tracking_attribution, window_weights)
 from .data import (CACHE_PATH, CACHE_TOLERANCE_DAYS, DATA_DIR, MIN_TRADING_DAYS, clean_tickers, covers,
                    download_close, last_prices, load_returns, price_coverage, read_cache, to_naive_dates)
 from .factors import (FF_FILES, check_factor_coverage, estimate_loadings, excess_returns, factor_inputs,
@@ -18,6 +20,8 @@ from .min_norm import (achieved_exposures, intercept_decomposition, minimum_norm
 
 __all__ = [
     "METHODS", "growth_path", "perf_stats", "rebalance_schedule", "rolling_backtest", "window_weights",
+    "BENCHMARK", "backtest_summary", "growth_drawdown", "in_sample_summary", "min_norm_backtest",
+    "min_norm_backtest_inputs", "predicted_vs_realised", "stock_backtest", "tracking_attribution",
     "CACHE_PATH", "CACHE_TOLERANCE_DAYS", "DATA_DIR", "MIN_TRADING_DAYS", "clean_tickers", "covers",
     "download_close", "last_prices", "load_returns", "price_coverage", "read_cache", "to_naive_dates",
     "FF_FILES", "check_factor_coverage", "estimate_loadings", "excess_returns", "factor_inputs", "load_ff_factors",

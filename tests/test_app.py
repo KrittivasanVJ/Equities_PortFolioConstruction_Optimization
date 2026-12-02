@@ -323,7 +323,7 @@ def _library_returns():
 def test_app_defaults_compute(app, choice):
     app.radio(key="portfolio").set_value(choice).run()
     _no_errors(app)
-    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data"]   # phase 3: 4 tabs
+    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data", "Backtest"]   # phases 3-4: 5 tabs
     assert sorted(_shown_weights(app).index) == sorted(DEFAULT_TICKERS)
 
 
@@ -424,7 +424,7 @@ def _tab(app, label):
     return app.tabs[TABS.index(label)]
 
 
-TABS = ["Weights", "Risk and return", "Charts", "Data"]
+TABS = ["Weights", "Risk and return", "Charts", "Data", "Backtest"]
 
 
 def test_app_heavy_tabs_are_lazy(app):
@@ -443,7 +443,7 @@ def _seed_moments():
 def test_app_charts_and_data_tabs_render(app, choice, n_charts):
     app.radio(key="portfolio").set_value(choice).run()
     _no_errors(app)
-    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data"]
+    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data", "Backtest"]
     assert len(_charts(_tab(app, "Charts"))) == n_charts
     assert len(_charts(_tab(app, "Data"))) == 1                                  # the correlation heatmap
     assert len(_tab(app, "Data").dataframe) == 1
