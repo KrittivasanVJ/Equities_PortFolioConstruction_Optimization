@@ -27,7 +27,6 @@ factor. Short selling is allowed everywhere; only the constraints above apply.
 * [Notes on the guideline's notation](#notes-on-the-guidelines-notation)
 * [Limitations](#limitations)
 * [Team workflow](#team-workflow)
-* [Deployment (Streamlit Community Cloud)](#deployment-streamlit-community-cloud)
 * [Screenshots](#screenshots)
 
 ## How the guideline maps to the notebooks and the app
