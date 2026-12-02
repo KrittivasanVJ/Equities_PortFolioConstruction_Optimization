@@ -58,9 +58,7 @@ WARNING_RULES = [
      "Some trading days have no Fama-French factor data and were left out of the factor regressions."),
     ("ill-conditioned",
      "The covariance matrix is ill-conditioned: the weights are very sensitive to small changes in the data."),
-    ("round to 0 whole shares",
-     "At this capital, {detail} cannot buy even one whole share; those positions are not held. Increase the "
-     "capital or allow fractional shares."),
+    ("round to 0 whole shares", lambda f: _below_one_share(f["tickers"])),
     ("is unreadable", "The price cache could not be read and was ignored; prices will be downloaded again."),
 ]
 
@@ -92,19 +90,37 @@ def _fields(fragment, msg):
     if fragment == "is not greater than the number of tickers":
         m = re.search(r"(\d+) trading days is not greater than the number of tickers \((\d+)\)", msg)
         return m and {"days": m.group(1), "tickers": m.group(2)}
-    if fragment in ("No price data returned for", "No prices for", "round to 0 whole shares", "have shorter price history"):
+    if fragment == "round to 0 whole shares":
+        m = re.search(r"\[(.*?)\]", msg)
+        tickers = [x.strip().strip("'\"") for x in m.group(1).split(",")] if m else []
+        return {"tickers": tickers} if tickers and all(tickers) else None
+    if fragment in ("No price data returned for", "No prices for", "have shorter price history"):
         m = re.findall(r"\[(.*?)\]", msg)
         return {"detail": ", ".join(x.replace("'", "") for x in m)} if m else None
     return None
 
 
+def takes_values(text):
+    """True if a rule's explanation is filled in with values taken from the library message."""
+    return callable(text) or "{" in text
+
+
+def _below_one_share(tickers):
+    if len(tickers) == 1:
+        return f"At this capital, the target position in {tickers[0]} is smaller than one share, so it is not held."
+    names = ", ".join(tickers[:-1]) + " and " + tickers[-1]
+    return f"At this capital, the target positions in {names} are each smaller than one share, so they are not held."
+
+
 def _explain(rules, msg):
     for fragment, text in rules:
         if fragment in msg:
-            if "{" not in text:
+            if not takes_values(text):
                 return text
             fields = _fields(fragment, msg)
-            return text.format(**fields) if fields else msg      # unexpected shape: the library's own message
+            if not fields:                                       # unexpected shape: the library's own message
+                return msg
+            return text(fields) if callable(text) else text.format(**fields)
     return msg
 
 

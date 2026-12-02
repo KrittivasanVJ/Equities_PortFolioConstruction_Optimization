@@ -94,3 +94,25 @@ def achieved_exposures(B, w):
     """Factor exposures B w actually achieved by weights w (one per factor; e_k for an exact mimicking portfolio)."""
     index = list(B.index) if isinstance(B, pd.DataFrame) else None
     return pd.Series(np.asarray(B, dtype=float) @ np.asarray(w, dtype=float), index=index, name="achieved exposure")
+
+
+def intercept_decomposition(excess, w, alpha, periods=252):
+    """The portfolio's excess return and its intercept, as in notebook 04, A7.
+
+    Args:
+        excess: daily excess returns, dates x stocks (the regression sample).
+        w: portfolio weights in the column order of `excess`.
+        alpha: the per-stock intercepts from estimate_loadings (daily).
+
+    Returns:
+        dict with "portfolio" (daily excess return r_p = excess @ w), "portfolio minus intercept" (r_p - w'alpha),
+        "intercept (annualised)" (w'alpha x 252) and "contributions (annualised)" (w_i alpha_i x 252 per stock,
+        largest absolute value first; they add up to the intercept).
+    """
+    w = np.asarray(w, dtype=float)
+    rp = pd.Series(excess.to_numpy() @ w, index=excess.index, name="portfolio")
+    alpha_p = float(np.asarray(alpha, dtype=float) @ w)
+    contrib = pd.Series(w * np.asarray(alpha, dtype=float) * periods, index=excess.columns, name="contribution")
+    contrib = contrib.reindex(contrib.abs().sort_values(ascending=False).index)
+    return {"portfolio": rp, "portfolio minus intercept": (rp - alpha_p).rename("portfolio minus intercept"),
+            "intercept (annualised)": alpha_p * periods, "contributions (annualised)": contrib}

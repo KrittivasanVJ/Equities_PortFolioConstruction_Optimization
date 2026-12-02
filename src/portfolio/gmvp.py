@@ -4,6 +4,7 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+import pandas as pd
 
 
 ILL_CONDITIONED = 1e10
@@ -50,3 +51,28 @@ def gmvp_weights(Sigma):
     if not np.isfinite(total) or total == 0.0:
         raise ValueError("The sum of the raw weights is zero or non-finite; the GMVP is not defined.")
     return x / total
+
+
+def volatility_comparison(returns, w):
+    """GMVP volatility against equal weight and the calmest single stock (notebook 02, A12, first three rows).
+
+    Args:
+        returns: daily simple returns, dates x stocks (the GMVP was estimated from them).
+        w: GMVP weights in the column order of `returns`.
+
+    Returns:
+        pd.Series "annualised volatility" indexed by "calmest single stock (<ticker>)", "equal-weight portfolio"
+        and "GMVP", computed as in A12: stock volatility = std x sqrt(252), portfolio volatility =
+        sqrt(w' Sigma w x 252) with Sigma = returns.cov().
+    """
+    Sigma = returns.cov().to_numpy()
+    n = Sigma.shape[0]
+    w = np.asarray(w, dtype=float)
+    w_eq = np.full(n, 1.0 / n)
+    vol_ann = returns.std() * np.sqrt(252)
+    lowest_i = int(np.argmin(vol_ann.to_numpy()))
+    vol_gm = float(np.sqrt(float(w @ Sigma @ w) * 252))
+    vol_ew = float(np.sqrt(float(w_eq @ Sigma @ w_eq) * 252))
+    return pd.Series([float(vol_ann.iloc[lowest_i]), vol_ew, vol_gm],
+                     index=[f"calmest single stock ({returns.columns[lowest_i]})", "equal-weight portfolio", "GMVP"],
+                     name="annualised volatility")

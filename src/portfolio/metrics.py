@@ -117,3 +117,18 @@ def tracking_stats(portfolio, benchmark):
     """
     rp, fk = np.asarray(portfolio, dtype=float), np.asarray(benchmark, dtype=float)
     return {"tracking error": float(np.std(rp - fk, ddof=1)) * ann, "correlation": float(np.corrcoef(rp, fk)[0, 1])}
+
+
+def asset_stats(returns):
+    """Annualised mean return (mean x 252) and volatility (std x sqrt(252)) of each stock (notebook 02: mu, vol_ann).
+
+    Returns:
+        DataFrame indexed by ticker with "annualised mean return" and "annualised volatility".
+    """
+    return pd.DataFrame({"annualised mean return": returns.mean() * TRADING_DAYS,
+                         "annualised volatility": returns.std() * ann})
+
+
+def correlation_matrix(returns):
+    """Correlation matrix of the daily returns (notebook 02, the A2 diagnostics: R = returns.corr())."""
+    return returns.corr()

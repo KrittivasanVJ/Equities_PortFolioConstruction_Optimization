@@ -9,3 +9,5 @@ nbformat==5.11.1
 nbconvert==7.17.2
 streamlit==1.68.0
 pytest==9.2.0
+altair==6.3.0
+pyarrow==26.0.1

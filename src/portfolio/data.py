@@ -264,3 +264,38 @@ def last_prices(tickers, end, cache_path=None):
     if upto.empty:
         raise ValueError(f"No common cached price for {tickers} on or before {pd.Timestamp(end).date()}.")
     return upto.iloc[-1], upto.index[-1], common.index[-1]
+
+
+def price_coverage(tickers, start, end, cache_path=None):
+    """Each ticker's cached prices in [start, end] BEFORE alignment, and which tickers limit the common period.
+
+    The notebooks' load step (02 to 05, steps 6-7) aligns the tickers on the dates where all of them have a price;
+    this reports what each ticker has on its own, so the app can say why the common sample is shorter.
+
+    Args:
+        tickers: ticker symbols (cleaned with clean_tickers); they must already be in the cache.
+        start, end: the requested period (both inclusive).
+        cache_path: path of the CSV cache; None means the module's CACHE_PATH, looked up at call time.
+
+    Returns:
+        (table, start_limited_by, end_limited_by): table indexed by ticker with "first price" and "last price"
+        (dates) and "price days" (number of prices in the period); the tickers whose first price is the latest
+        (empty list if all tickers start on the same day) and those whose last price is the earliest (empty if
+        all end on the same day).
+
+    Raises:
+        ValueError: a ticker is not in the cache.
+    """
+    tickers = clean_tickers(tickers)
+    cache = read_cache(cache_path)
+    missing = [t for t in tickers if t not in cache.columns]
+    if missing:
+        raise ValueError(f"No cached prices for {missing}; load their returns first.")
+    prices = cache[tickers].loc[pd.Timestamp(start).normalize():pd.Timestamp(end).normalize()]
+    first = prices.apply(pd.Series.first_valid_index)
+    last = prices.apply(pd.Series.last_valid_index)
+    table = pd.DataFrame({"first price": first, "last price": last, "price days": prices.count()})
+    table.index.name = "ticker"
+    start_limited_by = [t for t in tickers if first[t] == first.max()] if first.nunique() > 1 else []
+    end_limited_by = [t for t in tickers if last[t] == last.min()] if last.nunique() > 1 else []
+    return table, start_limited_by, end_limited_by

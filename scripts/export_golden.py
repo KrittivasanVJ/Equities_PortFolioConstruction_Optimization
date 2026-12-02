@@ -68,6 +68,11 @@ def arr(x):
     return [float(v) for v in np.asarray(x, dtype=float).ravel()]
 
 
+def frontier_branch(ns, m):
+    """Annualised (volatility, return) of 03's frontier at daily returns m, using the notebook's var_frontier."""
+    return {"volatility": arr(np.sqrt(ns["var_frontier"](m) * 252)), "expected return": arr(m * 252)}
+
+
 def main():
     os.chdir(ROOT)                                    # the notebooks resolve data/ relative to the working directory
     t0 = time.time()
@@ -95,7 +100,11 @@ def main():
             # notebook 02's w_check. They agree to ~1e-16; the library function is compared with the latter.
             "weights": arr(g["w"]), "weights_gmvp_function": arr(g["w_check"]),
             "stats": {row: {k: float(v) for k, v in g["stats"].loc[row].items()} for row in g["stats"].index},
-            "risk_contrib_equal_weight": arr(g["rc_ew"]), "risk_contrib_gmvp": arr(g["rc_gm"])}
+            "risk_contrib_equal_weight": arr(g["rc_ew"]), "risk_contrib_gmvp": arr(g["rc_gm"]),
+            # phase 3 (app charts and Data tab): 02's vol_ann (A1), R (A2) and the first three rows of A12's table
+            "vol_ann": arr(g["vol_ann"]), "correlation": arr(g["R"]),
+            "volatility_comparison": {lbl: float(g["comp"].loc[lbl, "annualised volatility"])
+                                      for lbl in list(g["comp"].index)[:3]}}
 
     m = out["03_mean_variance"]
     mv = {"source": "notebooks/03_mean_variance.ipynb (executed up to Part C on the fixture)",
@@ -103,7 +112,14 @@ def main():
           "weights_lam": arr(m["w_mv"]), "have_tangency": bool(m["have_tangency"]),
           "lam_tan": float(m["lam_tan"]), "weights_tangency": arr(m["w_tan"]),
           "target_return": m["TARGET_RETURN"], "lam_for_target_return": float(m["lam_ret"]),
-          "target_vol": m["TARGET_VOL"], "lam_for_target_vol": float(m["lam_vol"])}
+          "target_vol": m["TARGET_VOL"], "lam_for_target_vol": float(m["lam_vol"]),
+          # phase 3: A5's lambda grid and weights path; A6's frame and frontier. The branch points apply the
+          # notebook's own var_frontier to the m grids that A6's plot_frontier draws (300 points per branch).
+          "B_const": float(m["B_"]), "D_const": float(m["D_"]), "lambdas": arr(m["LAMBDAS"]),
+          "weights_path": [arr(row) for row in m["W_grid"]], "x_max": float(m["x_max"]),
+          "m_hi": float(m["m_hi"]), "m_lo": float(m["m_lo"]),
+          "frontier_upper": frontier_branch(m, np.linspace(m["A_"] / m["C_"], m["m_hi"], 300)),
+          "frontier_lower": frontier_branch(m, np.linspace(m["m_lo"], m["A_"] / m["C_"], 300))}
 
     n = out["04_minimum_norm"]
     wt = n["weightage"]
@@ -115,6 +131,12 @@ def main():
                 # 04 A7: in-sample tracking of the target factor (te is the daily std; annualised as in the notebook)
                 "tracking_error_in_sample": float(n["te"]) * float(np.sqrt(252)),
                 "tracking_corr_in_sample": float(n["corr_p"]),
+                # phase 3: 04 A7's intercept decomposition and the final values of its growth-of-1 lines
+                "intercept_annual": float(n["alpha_p"]) * 252,
+                "intercept_contributions": {k: float(v) for k, v in n["contrib"].items()},
+                "growth_final": {"portfolio": float((1 + n["rp"]).cumprod().iloc[-1]),
+                                 "factor": float((1 + n["fk"]).cumprod().iloc[-1]),
+                                 "portfolio minus intercept": float((1 + n["rp"] - n["alpha_p"]).cumprod().iloc[-1])},
                 "weightage": {"index": list(wt.index), "weight": arr(wt.iloc[:, 0]), "dollars": arr(wt.iloc[:, 1]),
                               "position": list(wt["position"]), "dollars_column": wt.columns[1]}}
 
