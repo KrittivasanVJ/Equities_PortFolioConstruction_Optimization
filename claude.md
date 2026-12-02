@@ -17,13 +17,19 @@ code: the reusable logic lives in the `src/portfolio/` package.
 - `tests/`: pytest suite (`tests/fixtures/` frozen prices, `tests/golden/`
   values exported from the notebooks). Runs offline; never writes to `data/`.
 - `scripts/export_golden.py`: regenerates `tests/golden/` by executing the
-  notebooks' own code on the fixtures.
+  notebooks' own code on the fixtures. `scripts/check_fresh_clone.py`: runs the
+  app from a temporary copy of the files a commit would contain (deployment check).
+- `README.md`: project overview, setup, findings (numbers from the golden files
+  or notebook outputs only) and the Streamlit Community Cloud deployment steps.
 - `app/`: the Streamlit app (`streamlit run app/app.py`): `app.py` entry
   point, `inputs.py` sidebar and validation, `views.py` tables and charts,
   `messages.py` plain-language versions of the library's errors and warnings
-  (every mapped fragment is triggered from the library in `tests/test_app.py`).
-  Tabs: Weights, Risk and return, Charts, Data; Charts and Data are drawn only
-  while open (`st.tabs(..., on_change="rerun")`). Library results and finished
+  (every mapped fragment is triggered from the library in `tests/test_app.py`,
+  the backtest ones in `tests/test_backtest_tab.py`).
+  Tabs: Weights, Risk and return, Charts, Data, Backtest; the last three are drawn
+  only while open (`st.tabs(..., on_change="rerun")`). The Backtest tab runs only
+  on its button; GMVP and mean-variance backtests use the stock returns alone
+  (`stock_backtest`), only minimum-norm uses the factor data. Library results and finished
   Vega-Lite chart specs are cached with `st.cache_data` under a small data key
   (tickers, dates, cache file and its mtime) plus the relevant settings; marks
   that follow a setting (the chosen point, the lambda marker) are named
@@ -35,6 +41,9 @@ code: the reusable logic lives in the `src/portfolio/` package.
   `data/seed_prices.csv` (identical to `tests/fixtures/prices_default.csv`,
   checked by a test). `PORTFOLIO_APP_CACHE` overrides the path (the tests use it).
 - `requirements.txt`: versions pinned with `==` to the tested venv.
+  `app/requirements.txt`: the app's packages only (used by Community Cloud), same
+  pins; a test checks it covers every third-party import of `app/` and
+  `src/portfolio/`.
 
 ## Library and app rules
 - App code contains no portfolio math: it imports everything from

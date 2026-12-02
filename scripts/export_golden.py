@@ -148,7 +148,18 @@ def main():
                 "n_rebalances": len(b["recs"]), "first_test_day": str(b["net"].index[0].date()),
                 "summary": {row: {c: (res.loc[row, c] if isinstance(res.loc[row, c], str) else float(res.loc[row, c]))
                                   for c in res.columns} for row in res.index},
-                "tracking_error": float(b["te_oos"]), "tracking_corr": float(b["corr_oos"])}
+                "tracking_error": float(b["te_oos"]), "tracking_corr": float(b["corr_oos"]),
+                # phase 4 (the app's Backtest tab): 05 A4, A5, A6 and A9, read from the notebook's namespace
+                "test_starts": [str(r["test_start"].date()) for r in b["recs"]],
+                "gmvp_predicted_vol": arr(b["pred_g"]), "gmvp_realised_vol": arr(b["real_g"]),
+                "mv_predicted_return": arr(b["pred_mv_r"]), "mv_realised_return": arr(b["real_mv_r"]),
+                "mv_predicted_vol": arr(b["pred_mv_v"]), "mv_realised_vol": arr(b["real_mv_v"]),
+                "tracking_error_in_sample": float(b["te_in"]), "tracking_corr_in_sample": float(b["corr_in"]),
+                "realised_exposures": {f: float(v) for f, v in b["expo_tab"]["realised (out-of-sample)"].items()},
+                "return_portfolio": float(b["ann_p"]), "return_factor": float(b["ann_f"]),
+                "factor_part": {f: float(v) for f, v in b["by_factor"].items()},
+                "stock_specific_part": {k: float(v) for k, v in b["by_stock"].items()},
+                "final_value_of_1": {k: float(v) for k, v in b["fin"].items()}}
 
     for name, obj in [("gmvp", gmvp), ("mv", mv), ("min_norm", min_norm), ("backtest", backtest)]:
         (GOLDEN / f"{name}.json").write_text(json.dumps(obj, indent=1), encoding="utf-8")

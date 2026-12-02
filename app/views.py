@@ -5,6 +5,8 @@ they only reshape or format library results, so the tests can check them directl
 """
 from __future__ import annotations
 
+import math
+
 import altair as alt
 import pandas as pd
 import streamlit as st
@@ -279,15 +281,44 @@ def mark_lambda(spec, lam, lam_range):
 
 
 def weights_chart_spec(weights, title):
-    """Horizontal bar chart of the weights, longest bar first, shorts in red."""
+    """Horizontal bar chart of the weights, longest bar first, shorts in red; the x-axis always has a 0% tick."""
     df = weights.rename("weight").rename_axis("ticker").reset_index()
     df["position"] = ["short" if v < 0 else "long" for v in df["weight"]]
-    return _spec(alt.Chart(df, title=title).mark_bar()
-                 .encode(x=alt.X("weight:Q", axis=alt.Axis(format="%"), title="weight (fraction of capital)"),
-                         y=alt.Y("ticker:N", sort="-x", title="ticker", axis=alt.Axis(labelOverlap=False)),
-                         color=alt.Color("position:N", scale=alt.Scale(domain=["long", "short"],
-                                                                       range=[BLUE, RED_HEX]), title="position"),
-                         tooltip=["ticker", alt.Tooltip("weight:Q", format="+.2%")]))
+    ticks = weight_ticks(df["weight"])
+    bars = (alt.Chart(df, title=title).mark_bar()
+            .encode(x=alt.X("weight:Q", axis=alt.Axis(format="%", values=ticks), title="weight (fraction of capital)",
+                            scale=alt.Scale(domain=[ticks[0], ticks[-1]], nice=False)),
+                    y=alt.Y("ticker:N", sort="-x", title="ticker", axis=alt.Axis(labelOverlap=False)),
+                    color=alt.Color("position:N", scale=alt.Scale(domain=["long", "short"], range=[BLUE, RED_HEX]),
+                                    title="position"),
+                    tooltip=["ticker", alt.Tooltip("weight:Q", format="+.2%")]))
+    zero = alt.Chart(pd.DataFrame({"weight": [0.0]})).mark_rule(color="black", strokeWidth=0.8).encode(x="weight:Q")
+    return _spec(bars + zero)
+
+
+def weight_ticks(values, max_ticks=8):
+    """Layout only: evenly spaced axis ticks that cover the values and always include 0 (e.g. -50%, -25%, 0%, ...)."""
+    lo, hi = min(min(values), 0.0), max(max(values), 0.0)
+    for step in (0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 2.5, 5.0, 10.0, 20.0, 50.0):
+        a, b = math.floor(lo / step), math.ceil(hi / step)
+        if b - a <= max_ticks:
+            return [round(k * step, 10) for k in range(a, b + 1)]
+    return [lo, 0.0, hi]
+
+
+TICKER_PALETTE = ["#4e79a7", "#f28e2b", "#e15759", "#76b7b2", "#59a14f", "#edc948", "#b07aa1", "#ff9da7",
+                  "#9c755f", "#bab0ac"]                       # Tableau 10: ten clearly distinct hues
+
+
+def ticker_colors(tickers):
+    """{ticker: colour} in the user's ticker order; every chart that colours by ticker uses this mapping.
+
+    After ten tickers the palette repeats (the app says so)."""
+    return {t: TICKER_PALETTE[i % len(TICKER_PALETTE)] for i, t in enumerate(tickers)}
+
+
+def _ticker_scale(colors):
+    return alt.Scale(domain=list(colors), range=list(colors.values()))
 
 
 RC_MEASURES = ["weight (share of money)", "risk contribution (share of variance)"]
@@ -322,58 +353,70 @@ def volatility_comparison_spec(comparison):
     return _spec(bars + text)
 
 
-FRONTIER_KINDS = ["efficient frontier (upper branch)", "lower branch (inefficient)", "chosen portfolio", "GMVP",
-                  "tangency (max Sharpe)", "equal weight", "single stocks"]
-FRONTIER_COLORS = [BLUE, BLUE, "#000000", GREEN, GOLD, ORANGE, RED_HEX]
+LINE_KINDS = ["efficient frontier (upper branch)", "lower branch (inefficient)"]
+MARK_KINDS = ["GMVP", "tangency (max Sharpe)", "equal weight"]
+FRONTIER_KINDS = LINE_KINDS + ["chosen portfolio"] + MARK_KINDS + ["single stocks"]
+LINE_LEGEND = alt.Legend(orient="right", labelLimit=260, symbolType="stroke", symbolSize=900, symbolStrokeWidth=2)
+MARK_LEGEND = alt.Legend(orient="right", labelLimit=260, symbolSize=140, symbolStrokeWidth=0.6)
 
 
-def frontier_spec(curve, points, x_max, y_range):
+def frontier_spec(curve, points, x_max, y_range, colors):
     """03 A6/A7: analytical frontier (upper solid, lower dashed) with the marked portfolios and stocks.
 
-    The chosen portfolio is a separate layer reading the named dataset "chosen" (filled in by mark_chosen), so the
-    cached spec does not change when lambda does.
+    Each group has its own legend, drawn with its own symbol: the branches as a solid and a dashed line, the
+    chosen portfolio as a hollow ring, the GMVP / tangency / equal weight as filled shapes. Stocks are crosses in
+    their ticker colours (`colors`, as in every other chart), labelled on the chart. The chosen portfolio is a
+    separate layer reading the named dataset "chosen" (filled in by mark_chosen), so the cached spec does not change
+    when lambda does.
     """
-    color = alt.Color("kind:N", scale=alt.Scale(domain=FRONTIER_KINDS, range=FRONTIER_COLORS), title=None,
-                      legend=alt.Legend(orient="right", labelLimit=260))
     x = alt.X("volatility:Q", scale=alt.Scale(domain=[0, x_max]), axis=alt.Axis(format="%"),
               title="annualised volatility")
     y = alt.Y("expected return:Q", scale=alt.Scale(domain=list(y_range)), axis=alt.Axis(format="%"),
               title="annualised expected return")
+    tip = ["label:N", "kind:N", alt.Tooltip("volatility:Q", format=".2%"), alt.Tooltip("expected return:Q", format=".2%")]
     lines = (alt.Chart(curve).mark_line(clip=True, strokeWidth=2)
-             .encode(x=x, y=y, color=color, order="expected return:Q",
-                     strokeDash=alt.StrokeDash("kind:N", scale=alt.Scale(domain=FRONTIER_KINDS[:2],
-                                                                         range=[[1, 0], [6, 4]]), legend=None)))
-    shapes = alt.Scale(domain=FRONTIER_KINDS[2:], range=["circle", "diamond", "square", "triangle-up", "cross"])
-    pts = (alt.Chart(points).mark_point(clip=True, size=160, filled=True, opacity=0.95, stroke="black",
-                                        strokeWidth=0.6)
-           .encode(x=x, y=y, color=color, shape=alt.Shape("kind:N", scale=shapes, legend=None),
-                   tooltip=["label", "kind", alt.Tooltip("volatility:Q", format=".2%"),
-                            alt.Tooltip("expected return:Q", format=".2%")]))
+             .encode(x=x, y=y, order="expected return:Q",
+                     color=alt.Color("kind:N", scale=alt.Scale(domain=LINE_KINDS, range=[BLUE, BLUE]),
+                                     title="frontier", legend=LINE_LEGEND),
+                     strokeDash=alt.StrokeDash("kind:N", scale=alt.Scale(domain=LINE_KINDS, range=[[1, 0], [6, 4]]),
+                                               title="frontier", legend=LINE_LEGEND)))
+    marked = (alt.Chart(points).transform_filter(alt.FieldOneOfPredicate(field="kind", oneOf=MARK_KINDS))
+              .mark_point(clip=True, size=160, filled=True, opacity=0.95, stroke="black", strokeWidth=0.6)
+              .encode(x=x, y=y, tooltip=tip,
+                      color=alt.Color("kind:N", scale=alt.Scale(domain=MARK_KINDS, range=[GREEN, GOLD, ORANGE]),
+                                      title="portfolios", legend=MARK_LEGEND),
+                      shape=alt.Shape("kind:N", scale=alt.Scale(domain=MARK_KINDS,
+                                                                range=["diamond", "square", "triangle-up"]),
+                                      title="portfolios", legend=MARK_LEGEND)))
+    stock_pts = (alt.Chart(points).transform_filter(alt.datum.kind == "single stocks")
+                 .mark_point(clip=True, size=120, filled=True, shape="cross", opacity=0.95)
+                 .encode(x=x, y=y, tooltip=tip, color=alt.Color("label:N", scale=_ticker_scale(colors), legend=None)))
     stocks = points[points["kind"] == "single stocks"]
-    labels = None
+    layers = lines + marked + stock_pts
     for side, (align, baseline, dx, dy) in LABEL_SIDES.items():
         part = stocks[stocks["placement"] == side]
         if len(part):
-            layer = (alt.Chart(part).mark_text(align=align, baseline=baseline, dx=dx, dy=dy, clip=True,
-                                               color=RED_HEX, fontSize=11)
-                     .encode(x=x, y=y, text="label:N"))
-            labels = layer if labels is None else labels + layer
-    chosen = (alt.Chart(alt.NamedData("chosen")).mark_point(clip=True, size=260, filled=False, strokeWidth=2.5)
-              .encode(x=x, y=y, color=color, shape=alt.Shape("kind:N", scale=shapes, legend=None),
-                      tooltip=["label:N", "kind:N", alt.Tooltip("volatility:Q", format=".2%"),
-                               alt.Tooltip("expected return:Q", format=".2%")]))
-    return _spec((lines + pts + labels + chosen if labels is not None else lines + pts + chosen).properties(
-        title="Efficient frontier (in-sample; the frontier continues beyond the frame)"))
+            layers = layers + (alt.Chart(part).mark_text(align=align, baseline=baseline, dx=dx, dy=dy, clip=True,
+                                                          fontSize=11, fontWeight="bold")
+                               .encode(x=x, y=y, text="label:N",
+                                       color=alt.Color("label:N", scale=_ticker_scale(colors), legend=None)))
+    chosen = (alt.Chart(alt.NamedData("chosen")).mark_point(clip=True, size=260, filled=False, strokeWidth=2.5,
+                                                            shape="circle")
+              .encode(x=x, y=y, tooltip=tip,
+                      color=alt.Color("kind:N", scale=alt.Scale(domain=["chosen portfolio"], range=["#000000"]),
+                                      title="chosen", legend=alt.Legend(orient="right", labelLimit=260))))
+    chart = (layers + chosen).resolve_scale(color="independent", shape="independent", strokeDash="independent")
+    return _spec(chart.properties(title="Efficient frontier (in-sample; the frontier continues beyond the frame)"))
 
 
-def weights_path_spec(df, lam_range):
-    """03 A5: mean-variance weights against lambda (log axis). The chosen-lambda marker reads the named dataset
-    "chosen_lambda" (filled in by mark_lambda)."""
-    x = alt.X("lambda:Q", scale=alt.Scale(type="log", domain=list(lam_range)),
+def weights_path_spec(df, lam_range, colors):
+    """03 A5: mean-variance weights against lambda (log axis, exactly the slider's range), in the ticker colours.
+    The chosen-lambda marker reads the named dataset "chosen_lambda" (filled in by mark_lambda)."""
+    x = alt.X("lambda:Q", scale=alt.Scale(type="log", domain=list(lam_range), nice=False),
               title="risk aversion lambda (log scale)")
     lines = (alt.Chart(df, title="Mean-variance weights against risk aversion (in-sample)").mark_line()
              .encode(x=x, y=alt.Y("weight:Q", axis=alt.Axis(format="%"), title="weight"),
-                     color=alt.Color("ticker:N", sort=list(df["ticker"].unique()), title="ticker"),
+                     color=alt.Color("ticker:N", scale=_ticker_scale(colors), sort=list(colors), title="ticker"),
                      tooltip=["ticker", alt.Tooltip("lambda:Q", format=".4g"),
                               alt.Tooltip("weight:Q", format="+.1%")]))
     zero = alt.Chart(pd.DataFrame({"weight": [0.0]})).mark_rule(color="black", strokeWidth=0.8).encode(y="weight:Q")
@@ -402,18 +445,29 @@ def heatmap_spec(df, x, y, value, title, fmt, x_sort, y_sort, symmetric_max=None
     return _spec(rect + text)
 
 
-def exposures_spec(achieved, target):
-    """Achieved exposures B w against the target e_k, per factor."""
+def exposures_spec(achieved, target, label="achieved B w (in-sample)",
+                   title="Factor exposures: achieved B w vs target e_k (in-sample)"):
+    """Achieved (or realised) exposures against the target e_k, per factor; every bar is labelled with its value,
+    so a zero exposure reads 0.00 instead of looking missing."""
     df = pd.concat([pd.DataFrame({"factor": target.index, "exposure": target.to_numpy(), "which": "target e_k"}),
-                    pd.DataFrame({"factor": achieved.index, "exposure": achieved.to_numpy(),
-                                  "which": "achieved B w (in-sample)"})], ignore_index=True)
-    return _spec(alt.Chart(df, title="Factor exposures: achieved B w vs target e_k (in-sample)").mark_bar()
-                 .encode(x=alt.X("factor:N", sort=list(target.index), title="factor"), xOffset="which:N",
-                         y=alt.Y("exposure:Q", title="exposure", scale=alt.Scale(domain=[-0.25, 1.25])),
-                         color=alt.Color("which:N", scale=alt.Scale(domain=["target e_k", "achieved B w (in-sample)"],
-                                                                    range=[ORANGE, BLUE]), title=None,
-                                         legend=alt.Legend(orient="bottom")),
-                         tooltip=["factor", "which", alt.Tooltip("exposure:Q", format="+.4f")]))
+                    pd.DataFrame({"factor": achieved.index, "exposure": achieved.to_numpy(), "which": label})],
+                   ignore_index=True)
+    base = alt.Chart(df, title=title).encode(
+        x=alt.X("factor:N", sort=list(target.index), title="factor"),
+        xOffset=alt.XOffset("which:N", sort=["target e_k", label]),
+        y=alt.Y("exposure:Q", title="exposure"))
+    bars = base.mark_bar().encode(
+        color=alt.Color("which:N", scale=alt.Scale(domain=["target e_k", label], range=[ORANGE, BLUE]), title=None,
+                        legend=alt.Legend(orient="bottom", labelLimit=320)),
+        tooltip=["factor", "which", alt.Tooltip("exposure:Q", format="+.4f")])
+    # display only: values below the shown precision print as +0.00 (not -0.00)
+    labelled = base.transform_calculate(shown="abs(datum.exposure) < 0.005 ? 0 : datum.exposure")
+    above = (labelled.transform_filter("datum.shown >= 0").mark_text(baseline="bottom", dy=-3, fontSize=11)
+             .encode(text=alt.Text("shown:Q", format="+.2f"), detail="which:N"))
+    below = (labelled.transform_filter("datum.shown < 0").mark_text(baseline="top", dy=3, fontSize=11)
+             .encode(text=alt.Text("shown:Q", format="+.2f"), detail="which:N"))
+    zero = alt.Chart(pd.DataFrame({"exposure": [0.0]})).mark_rule(color="black", strokeWidth=0.8).encode(y="exposure:Q")
+    return _spec(bars + above + below + zero)
 
 
 def growth_spec(df, target):
@@ -428,3 +482,123 @@ def growth_spec(df, target):
                                                    scale=alt.Scale(domain=names, range=[[1, 0], [1, 0], [6, 4]]),
                                                    legend=None),
                          tooltip=["series", "date:T", alt.Tooltip("value of 1:Q", format=".3f")]))
+
+
+def backtest_growth_spec(df, ruins, names):
+    """05 A9: growth of 1 (stops at zero; an x marks ruin) for the portfolio and its benchmark, out-of-sample."""
+    color = alt.Color("series:N", scale=alt.Scale(domain=names, range=[BLUE, ORANGE]), title=None,
+                      legend=alt.Legend(orient="bottom", labelLimit=320))
+    lines = (alt.Chart(df, title="Growth of 1 (out-of-sample)").mark_line(strokeWidth=1.4)
+             .encode(x=alt.X("date:T", title="date"), y=alt.Y("value of 1:Q", title="value of 1"), color=color,
+                     tooltip=["series", "date:T", alt.Tooltip("value of 1:Q", format=".3f")]))
+    one = alt.Chart(pd.DataFrame({"value of 1": [1.0]})).mark_rule(color="black", strokeDash=[4, 3],
+                                                                    strokeWidth=0.8).encode(y="value of 1:Q")
+    layers = lines + one
+    if len(ruins):
+        layers = layers + (alt.Chart(ruins).mark_point(shape="cross", size=200, filled=True, strokeWidth=2)
+                           .encode(x="date:T", y="value of 1:Q", color=color,
+                                   tooltip=["series", alt.Tooltip("date:T", title="ruined on")]))
+    return _spec(layers)
+
+
+def backtest_drawdown_spec(df, names):
+    """05 A9: drawdown from the previous peak (-100% from a ruin on), out-of-sample."""
+    return _spec(alt.Chart(df, title="Drawdown from the previous peak (out-of-sample)").mark_line(strokeWidth=1.2)
+                 .encode(x=alt.X("date:T", title="date"),
+                         y=alt.Y("drawdown:Q", axis=alt.Axis(format="%"), title="drawdown"),
+                         color=alt.Color("series:N", scale=alt.Scale(domain=names, range=[BLUE, ORANGE]), title=None,
+                                         legend=alt.Legend(orient="bottom", labelLimit=320)),
+                         tooltip=["series", "date:T", alt.Tooltip("drawdown:Q", format=".1%")]))
+
+
+def predicted_realised_spec(df, what, title):
+    """05 A4/A5: realised against predicted per holding period, with the realised = predicted line."""
+    pred, real = f"predicted {what}", f"realised {what}"
+    df = df[[pred, real]].dropna()
+    lo = min(min(df[pred]), min(df[real]), 0.0)                # display range of the 45-degree line
+    hi = max(max(df[pred]), max(df[real]))
+    line = pd.DataFrame({pred: [lo, hi], real: [lo, hi]})
+    pts = (alt.Chart(df.reset_index(), title=f"{title} (annualised)").mark_point(filled=True, size=50, color=BLUE)
+           .encode(x=alt.X(f"{pred}:Q", axis=alt.Axis(format="%"), title="predicted (training window)"),
+                   y=alt.Y(f"{real}:Q", axis=alt.Axis(format="%"), title="realised (next holding period)"),
+                   tooltip=[alt.Tooltip("test start:T"), alt.Tooltip(f"{pred}:Q", format=".1%"),
+                            alt.Tooltip(f"{real}:Q", format=".1%")]))
+    diag = alt.Chart(line).mark_line(color="black", strokeDash=[5, 4], strokeWidth=1).encode(x=f"{pred}:Q",
+                                                                                           y=f"{real}:Q")
+    return _spec(pts + diag)
+
+
+def predicted_realised_time_spec(df, what, title):
+    """05 A4: predicted and realised values per holding period, through time."""
+    long = (df[[f"predicted {what}", f"realised {what}"]].reset_index()
+            .melt(id_vars="test start", var_name="series", value_name=what))
+    names = [f"predicted {what}", f"realised {what}"]
+    return _spec(alt.Chart(long, title=title).mark_line(point=True, strokeWidth=1.3)
+                 .encode(x=alt.X("test start:T", title="first day of the holding period"),
+                         y=alt.Y(f"{what}:Q", axis=alt.Axis(format="%"), title=f"{what} (annualised)"),
+                         color=alt.Color("series:N", scale=alt.Scale(domain=names, range=[BLUE, ORANGE]), title=None,
+                                         legend=alt.Legend(orient="bottom")),
+                         tooltip=["series", "test start:T", alt.Tooltip(f"{what}:Q", format=".1%")]))
+
+
+# ======================================================================== backtest tables and frames (display only)
+BACKTEST_COLUMNS = ["ann. return (arith.)", "geometric return", "volatility", "Sharpe", "max drawdown", "avg turnover",
+                    "avg gross exposure"]
+
+
+def backtest_frame(rows, sharpe_label):
+    """The summary rows as a table: geometric return shown as "ruined" where the strategy was ruined."""
+    df = pd.DataFrame(rows).T
+    for c in BACKTEST_COLUMNS:
+        if c != "geometric return":
+            df[c] = pd.to_numeric(df[c]).astype(float)          # numeric columns, so a missing value shows as "-"
+    df["geometric return"] = ["ruined" if r else g for g, r in zip(df["geometric return"], df["ruined"])]
+    return df[BACKTEST_COLUMNS].rename(columns={"Sharpe": sharpe_label})
+
+
+def backtest_table(rows, sharpe_label):
+    df = backtest_frame(rows, sharpe_label)
+    pct = lambda fmt: (lambda x: "-" if x is None or not isinstance(x, (int, float)) or x != x else format(x, fmt))
+    fmt = {"ann. return (arith.)": pct("+.2%"), "volatility": pct(".2%"), sharpe_label: pct(".2f"),
+           "max drawdown": pct(".1%"), "avg turnover": pct(".2f"), "avg gross exposure": pct(".2f"),
+           "geometric return": lambda x: x if isinstance(x, str) else pct("+.2%")(x)}
+    # placeholder: the text for values that are not defined (turnover in-sample, gross exposure of a factor)
+    st.dataframe(df.style.format(fmt), width="stretch", placeholder="-")
+    return df
+
+
+def backtest_frames(growth, dates):
+    """{series: (growth, drawdown, ruin position)} -> long tables for the growth and drawdown charts, and the ruins."""
+    g = pd.concat([pd.DataFrame({"date": dates, "value of 1": v[0], "series": k}) for k, v in growth.items()],
+                  ignore_index=True)
+    d = pd.concat([pd.DataFrame({"date": dates, "drawdown": v[1], "series": k}) for k, v in growth.items()],
+                  ignore_index=True)
+    ruins = pd.DataFrame([{"date": dates[v[2]], "value of 1": 0.0, "series": k} for k, v in growth.items()
+                          if v[2] is not None], columns=["date", "value of 1", "series"])
+    return g, d, ruins
+
+
+def tracking_table(d, target):
+    df = pd.DataFrame({"out-of-sample": [d["tracking error"], d["correlation"]],
+                       "in-sample (whole-sample portfolio)": [d["tracking error (in-sample)"],
+                                                              d["correlation (in-sample)"]]},
+                      index=[f"tracking error vs {target} (annualised)", f"correlation with {target}"])
+    st.dataframe(df.style.format("{:.2%}", subset=pd.IndexSlice[df.index[0], :])
+                 .format("{:.3f}", subset=pd.IndexSlice[df.index[1], :]), width="stretch")
+    return df
+
+
+def attribution_tables(d):
+    """05 A6: the factor part per factor and the stock-specific part per stock, with their totals."""
+    c1, c2 = st.columns(2)
+    f = d["factor part"].to_frame("factor part (annualised)")
+    f.loc["Total factor part"] = d["factor part total"]
+    s_ = d["stock-specific part"].to_frame("stock-specific part (annualised)")
+    s_.loc["Total stock-specific part"] = d["stock-specific total"]
+    with c1:
+        st.dataframe(f.rename_axis("factor").reset_index().style.format({"factor part (annualised)": "{:+.2%}"}),
+                     width="stretch", hide_index=True)
+    with c2:
+        st.dataframe(s_.rename_axis("stock").reset_index()
+                     .style.format({"stock-specific part (annualised)": "{:+.2%}"}), width="stretch", hide_index=True)
+    return f, s_
