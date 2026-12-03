@@ -1,13 +1,15 @@
 # Portfolio Construction Project (INFO7374)
 
 ## Goal
-Implement three portfolio construction methods in Jupyter notebooks, using
-closed-form analytical solutions. A Streamlit app will be built later on top
-of the same code, so keep reusable logic in `src/portfolio_lib.py`.
+Implement three portfolio construction methods using closed-form analytical
+solutions, in Jupyter notebooks and in the web application built on the same
+code: a FastAPI back end (`backend/portfolio_api`) and a React front end
+(`frontend/`). Keep all reusable logic in the `src/portfolio_lib/` package.
 
-## Conventions (follow in every notebook)
+## Conventions (follow in every notebook and in the application)
 - Data: adjusted close prices from yfinance. Daily simple returns.
-- Cache downloaded prices to `data/prices.csv`; load from cache if present.
+- Cache downloaded prices: notebooks use `data/prices.csv`; the web service
+  uses the Postgres `prices` table. Load from the cache if present.
 - Default tickers: AAPL, MSFT, JPM, XOM, JNJ, PG, KO, NVDA
 - Default date range: 2021-01-01 to 2025-12-31
 - Compute everything on daily data; annualize only for display
@@ -23,6 +25,15 @@ of the same code, so keep reusable logic in `src/portfolio_lib.py`.
 - Markdown cells explain the math before the code that implements it.
 - Every method has validation cells using assert statements.
 - Plots have titles, axis labels, and legends.
+
+## Application standards
+- Before committing: `uv run pytest`, `uv run ruff check src backend tests`,
+  and in `frontend/`: `npm run typecheck && npm test && npm run build`.
+- The API's JSON is camelCase; its types are mirrored in
+  `frontend/src/api/types.ts`. Change both together.
+- Interface: square corners everywhere, one typeface (IBM Plex Sans), ink,
+  white and greys with one blue accent; red only for negative values, green
+  only for passed checks. All explanatory text lives in `frontend/src/content/`.
 
 ## Do not
 - Do not use PyPortfolioOpt, riskfolio, or other portfolio libraries for

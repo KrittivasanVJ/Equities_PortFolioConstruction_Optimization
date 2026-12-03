@@ -1,0 +1,11 @@
+# HTTPS for the API. Caddy requests and renews the certificate for API_DOMAIN automatically,
+# as long as the domain's DNS record points at this server and ports 80/443 are open.
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy api:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}

@@ -1,0 +1,12 @@
+# Only the Python service goes into the image.
+.git
+.venv
+.env
+**/__pycache__
+**/.ipynb_checkpoints
+frontend
+notebooks
+tests
+deploy
+data/prices.csv
+data/app.db

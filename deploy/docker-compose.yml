@@ -1,0 +1,50 @@
+# --------------------------------------------------------------------------- #
+# Production on one AWS EC2 instance: the API behind Caddy, which obtains and renews the HTTPS
+# certificate automatically. The database is Amazon RDS for PostgreSQL (APP_DATABASE_URL).
+#
+#   cd deploy && cp .env.example .env   # then fill in the values
+#   docker compose up -d --build
+#
+# No RDS yet? `docker compose --profile local-db up -d --build` also starts a Postgres
+# container, and APP_DATABASE_URL can point at it (host "db").
+# --------------------------------------------------------------------------- #
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    env_file: .env
+    restart: unless-stopped
+    expose:
+      - "8000"        # reachable only by Caddy, never directly from the internet
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data   # certificates
+      - caddy_config:/config
+
+  db:
+    image: postgres:16
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: equities_portfolio
+      POSTGRES_USER: equities
+      POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:-change-me}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  caddy_data:
+  caddy_config:
+  postgres_data:
