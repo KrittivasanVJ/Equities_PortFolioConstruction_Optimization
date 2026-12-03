@@ -1,0 +1,112 @@
+/* Shared chart styles: containers, axes, labels and the tooltip. */
+
+.container {
+  position: relative;
+  width: 100%;
+}
+
+.svg {
+  display: block;
+  overflow: visible;
+}
+
+.gridline {
+  stroke: var(--color-line);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--color-line-strong);
+  stroke-width: 1;
+}
+
+.zero {
+  stroke: var(--color-ink);
+  stroke-width: 1.5;
+}
+
+.tick {
+  fill: var(--color-ink-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.axisTitle {
+  fill: var(--color-ink-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+}
+
+.category {
+  fill: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.value {
+  fill: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Labels beside scatter markers: stocks in secondary ink, portfolios in primary ink. */
+.pointLabel {
+  fill: var(--color-ink-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+.portfolioLabel {
+  fill: var(--color-ink);
+  font-size: 14px;
+  font-weight: var(--weight-strong);
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.hit {
+  fill: transparent;
+  cursor: default;
+  outline: none;
+}
+
+.hit:focus-visible {
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 10;
+  padding: var(--space-3);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  pointer-events: none;
+  transform: translateY(-100%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.tooltipTitle {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.tooltipRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.tooltipValue {
+  font-weight: var(--weight-strong);
+}
+
+.tooltipLabel {
+  color: #cfcfcf;
+}
