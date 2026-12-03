@@ -1,0 +1,43 @@
+/* Inline term: looks like text, behaves like a button (focusable, opens its definition). */
+.term {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline dotted var(--color-ink-secondary);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  cursor: help;
+}
+
+.term:hover {
+  text-decoration-color: var(--color-accent);
+}
+
+/* Small square "?" beside headings and labels. */
+.tip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 1.5px solid var(--color-ink-secondary);
+  background: var(--color-surface);
+  color: var(--color-ink-secondary);
+  font-size: 12px;
+  font-weight: var(--weight-strong);
+  line-height: 1;
+  vertical-align: 2px;
+  cursor: help;
+}
+
+.tip:hover,
+.tip:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-surface);
+}

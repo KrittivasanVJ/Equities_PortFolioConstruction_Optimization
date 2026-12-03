@@ -1,0 +1,70 @@
+/* ------------------------------------------------------------------------------------------
+ * Design tokens — the only place colours, type and spacing are defined.
+ *
+ * Colour discipline: ink, white and greys carry the interface; ONE blue is the accent; red
+ * appears only for negative values (short positions); green only for passed checks.
+ * The data colours (positive / negative) were checked with the dataviz palette validator
+ * (colour-vision-deficiency separation ΔE 23, contrast ≥ 3:1 on white).
+ * ------------------------------------------------------------------------------------------ */
+:root {
+  /* Ink and surfaces */
+  --color-ink: #191919;
+  --color-ink-secondary: #5c5c5c;
+  --color-ink-disabled: #9a9a9a;
+  --color-surface: #ffffff;
+  --color-page: #f4f4f2;
+  --color-line: #e3e3e0;
+  --color-line-strong: #c2c2c2;
+
+  /* Accent (interactive elements) */
+  --color-accent: #1757ac;
+  --color-accent-hover: #0f4a96;
+  --color-accent-soft: #e9f1fc;
+
+  /* Data */
+  --color-positive: #257de0;
+  --color-negative: #ec4647;
+  --color-neutral: #efefef;
+  --color-deemphasis: #cfcfcf;
+
+  /* Status (always paired with an icon and a label) */
+  --color-good: #0aac23;
+  --color-good-text: #006c10;
+  --color-critical: #dc3c3d;
+  --color-warning-surface: #fff7e6;
+  --color-warning-line: #e0a100;
+  --color-info-surface: #eef4fc;
+
+  /* Typography: one family, a short scale, clear weights */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-md: 17px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-hero: 34px;
+  --weight-body: 500;
+  --weight-label: 600;
+  --weight-strong: 700;
+  --line-tight: 1.25;
+  --line-body: 1.55;
+
+  /* Spacing (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Borders and focus */
+  --border: 1px solid var(--color-line);
+  --border-strong: 2px solid var(--color-ink);
+  --focus-ring: 0 0 0 3px var(--color-surface), 0 0 0 5px var(--color-accent);
+
+  /* Layout */
+  --topbar-height: 64px;
+  --sidebar-width: 280px;
+  --content-max: 1180px;
+}

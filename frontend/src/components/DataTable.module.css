@@ -1,0 +1,33 @@
+.scroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  font-size: var(--text-sm);
+}
+
+.table th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 2px solid var(--color-ink);
+  font-weight: var(--weight-strong);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border);
+}
+
+.table td:first-child {
+  font-weight: var(--weight-strong);
+}
+
+.right {
+  text-align: right !important;
+}
+
+.highlight td {
+  background: var(--color-accent-soft);
+}

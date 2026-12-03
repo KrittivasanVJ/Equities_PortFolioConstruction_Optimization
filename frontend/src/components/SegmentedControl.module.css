@@ -1,0 +1,87 @@
+.group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  border-right: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.option:last-child {
+  border-right: 0;
+}
+
+.option:hover:not(.selected) {
+  background: var(--color-page);
+}
+
+.selected {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.label {
+  font-weight: var(--weight-strong);
+}
+
+.description {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-body);
+  color: var(--color-ink-secondary);
+}
+
+.selected .description {
+  color: #d9d9d9;
+}
+
+.sm .option {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.md .option {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+}
+
+/* The large variant fills the row: used for the choice of portfolio method. */
+.lg {
+  display: flex;
+  width: 100%;
+}
+
+.lg .option {
+  flex: 1 1 200px;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-lg);
+}
+
+/* Phones: the large variant stacks its options, one per row. */
+@media (max-width: 720px) {
+  .lg {
+    flex-direction: column;
+  }
+
+  .lg .option {
+    flex-basis: auto;
+    min-height: 60px;
+    border-right: 0;
+    border-bottom: 2px solid var(--color-ink);
+  }
+
+  .lg .option:last-child {
+    border-bottom: 0;
+  }
+}

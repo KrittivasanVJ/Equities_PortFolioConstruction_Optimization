@@ -1,0 +1,211 @@
+/* Layout pieces shared by the steps. */
+
+.twoColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.prose {
+  max-width: 72ch;
+}
+
+.prose + .prose {
+  margin-top: var(--space-3);
+}
+
+.muted {
+  color: var(--color-ink-secondary);
+}
+
+/* Step 2: presets, dates, factor list */
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+.preset {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 2px solid var(--color-line-strong);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+}
+
+.preset:hover {
+  border-color: var(--color-ink);
+}
+
+.presetActive {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.dateField {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: var(--weight-label);
+}
+
+.dateField input {
+  min-height: 46px;
+  padding: 0 var(--space-3);
+  border: 2px solid var(--color-line-strong);
+  background: var(--color-surface);
+  font-weight: var(--weight-label);
+}
+
+.dateField input:focus {
+  border-color: var(--color-accent);
+}
+
+.dateHint {
+  padding-bottom: var(--space-3);
+  color: var(--color-ink-secondary);
+}
+
+.factorList {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.factorList li {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.summary {
+  margin-bottom: var(--space-4);
+  max-width: 80ch;
+}
+
+/* Step 5: method details */
+.methodHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.8fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.control {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.controlLabel {
+  font-weight: var(--weight-strong);
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--color-accent);
+  height: 32px;
+}
+
+.sliderScale {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  color: var(--color-ink-secondary);
+}
+
+/* Shortcut buttons under the λ slider (1, 10, 100, ...). */
+.lambdaMark {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.lambdaMark:hover {
+  border-color: var(--color-ink);
+}
+
+/* Extra space above a paragraph that follows a formula. */
+.afterFormula {
+  margin-top: var(--space-4);
+}
+
+.lambdaValue {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+}
+
+.keyFigures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.keyFigures div {
+  padding: var(--space-2) var(--space-3);
+  border: var(--border);
+}
+
+.keyFigures dt {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  color: var(--color-ink-secondary);
+}
+
+.keyFigures dd {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+/* Step 6: comparison */
+.checksGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.choiceList {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choiceList li {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid var(--color-ink);
+  background: var(--color-page);
+}
+
+@media (max-width: 1100px) {
+  /* minmax(0, 1fr), not 1fr: a 1fr column would grow to its widest table or formula. */
+  .twoColumns,
+  .methodHeader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
