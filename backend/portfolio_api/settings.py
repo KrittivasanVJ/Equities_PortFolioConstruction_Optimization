@@ -12,7 +12,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEVELOPMENT_SECRET = "development-only-secret-change-me"
@@ -40,6 +40,13 @@ class Settings(BaseSettings):
 
     # Request limits that keep every analysis fast.
     max_tickers: int = 30
+
+    @field_validator("secret_key", mode="before")
+    @classmethod
+    def _empty_secret_means_development_key(cls, value: object) -> object:
+        # A freshly copied .env.example has "APP_SECRET_KEY=" with no value. Locally that means
+        # the built-in development key; production refuses that key (next check).
+        return value or _DEVELOPMENT_SECRET
 
     @model_validator(mode="after")
     def _require_real_secret_in_production(self) -> Settings:
