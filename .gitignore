@@ -2,3 +2,13 @@
 __pycache__/
 .ipynb_checkpoints/
 data/prices.csv
+# local configuration and data
+.env
+data/app.db
+
+# front end
+node_modules/
+frontend/dist/
+
+# deployment secrets
+deploy/.env
