@@ -1,9 +1,8 @@
 """Mean-variance optimal portfolio (notebook 03).
 
-``mean_variance_weights`` is copied unchanged from notebook 03. ``lambda_for_target_return``,
-``lambda_for_target_vol`` and ``tangency_weights`` turn notebook 03's A6 and A7 calculations into functions, with
-the same formulas evaluated in the same order; where the notebook printed a "skipped" message the library raises
-``ValueError`` with that wording.
+``mean_variance_weights`` is copied unchanged from notebook 03. ``tangency_weights`` turns notebook 03's A7
+calculation into a function, with the same formulas evaluated in the same order; where the notebook printed a
+"skipped" message the library raises ``ValueError`` with that wording.
 """
 from __future__ import annotations
 
@@ -92,50 +91,6 @@ def _abcd(mu, Sigma):
     B_ = float(mu @ y_mu)
     D_ = B_ * C_ - A_ ** 2
     return A_, B_, C_, D_
-
-
-def lambda_for_target_return(mu, Sigma, target_return, periods=TRADING_DAYS):
-    """Risk aversion whose mean-variance portfolio has expected return `target_return` (notebook 03, A6).
-
-    Args:
-        mu, Sigma: daily mean vector and covariance matrix.
-        target_return: annual target expected return (annualised as mean x periods).
-        periods: trading days per year.
-
-    Returns:
-        float: lambda = D / (C (m - A/C)) with m the daily target.
-
-    Raises:
-        ValueError: invalid inputs, or a target not above the GMVP's expected return.
-    """
-    A_, B_, C_, D_ = _abcd(mu, Sigma)
-    m_target = target_return / periods                         # daily target return
-    if not m_target > A_ / C_:
-        raise ValueError(f"Target return {target_return:.1%} is not above the GMVP's {A_ / C_ * periods:.2%}: "
-                         f"no lambda > 0 delivers it.")
-    return D_ / (C_ * (m_target - A_ / C_))
-
-
-def lambda_for_target_vol(mu, Sigma, target_vol, periods=TRADING_DAYS):
-    """Risk aversion whose mean-variance portfolio has volatility `target_vol` (notebook 03, A6).
-
-    Args:
-        mu, Sigma: daily mean vector and covariance matrix.
-        target_vol: annual target volatility (annualised as daily volatility x sqrt(periods)).
-        periods: trading days per year.
-
-    Returns:
-        float: lambda = sqrt(D / (C (v - 1/C))) with v the daily target variance.
-
-    Raises:
-        ValueError: invalid inputs, or a target below the GMVP's volatility.
-    """
-    A_, B_, C_, D_ = _abcd(mu, Sigma)
-    v_target = target_vol ** 2 / periods                       # daily target variance
-    if not v_target > 1 / C_:
-        raise ValueError(f"Target volatility {target_vol:.1%} is below the GMVP's {np.sqrt(periods / C_):.2%}: "
-                         f"no fully invested portfolio is that calm.")
-    return float(np.sqrt(D_ / (C_ * (v_target - 1 / C_))))
 
 
 def tangency_weights(mu, Sigma, rf=0.0, periods=TRADING_DAYS):

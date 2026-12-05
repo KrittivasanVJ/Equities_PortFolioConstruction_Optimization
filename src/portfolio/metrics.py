@@ -2,6 +2,7 @@
 
 ``annualised_stats`` is notebook 02's B2 helper and ``risk_contributions`` notebook 02's A11 helper, with the
 inputs (mu, Sigma, rf) that the notebook took from globals passed as arguments. ``allocate_shares`` is new.
+``growth_path`` is notebook 05's growth-of-1 helper (used for the factor line of the minimum-norm growth chart).
 """
 from __future__ import annotations
 
@@ -104,21 +105,6 @@ def exposure(w):
     return {"net": float(w.sum()), "gross": float(np.abs(w).sum())}
 
 
-def portfolio_returns(returns, w):
-    """Daily portfolio returns w'r_t with constant weights (dates x stocks table times the weight vector)."""
-    return pd.Series(returns.to_numpy() @ np.asarray(w, dtype=float), index=returns.index, name="portfolio")
-
-
-def tracking_stats(portfolio, benchmark):
-    """Annualised tracking error and correlation of a daily return series against a benchmark (notebook 04, A7).
-
-    Returns:
-        dict with "tracking error" (std of the daily difference, ddof = 1, x sqrt(252)) and "correlation".
-    """
-    rp, fk = np.asarray(portfolio, dtype=float), np.asarray(benchmark, dtype=float)
-    return {"tracking error": float(np.std(rp - fk, ddof=1)) * ann, "correlation": float(np.corrcoef(rp, fk)[0, 1])}
-
-
 def asset_stats(returns):
     """Annualised mean return (mean x 252) and volatility (std x sqrt(252)) of each stock (notebook 02: mu, vol_ann).
 
@@ -132,3 +118,12 @@ def asset_stats(returns):
 def correlation_matrix(returns):
     """Correlation matrix of the daily returns (notebook 02, the A2 diagnostics: R = returns.corr())."""
     return returns.corr()
+
+
+def growth_path(r):
+    """Growth of 1 from daily returns; stops at zero (NaN afterwards) if the strategy is ruined."""
+    g = np.cumprod(1 + np.asarray(r, dtype=float))
+    hit = np.flatnonzero(g <= 0)
+    if hit.size:
+        g = g.copy(); g[hit[0]] = 0.0; g[hit[0] + 1:] = np.nan
+    return g

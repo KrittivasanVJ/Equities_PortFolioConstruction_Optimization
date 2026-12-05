@@ -12,21 +12,18 @@ import re
 # ---------------------------------------------------------------- errors (ValueError)
 ERROR_RULES = [
     ("at least as many stocks",
-     "The minimum-norm portfolio needs at least as many stocks as factors: {detail}. Add stocks, or switch to the "
-     "FF3 model (3 factors)."),
+     "The minimum-norm portfolio needs at least as many stocks as factors: {detail}. Add stocks."),
     ("outside the factor data",
      "The Fama-French factor data covers {detail}. For the minimum-norm portfolio, choose dates inside that range."),
     ("B B' is",
      "The selected stocks' factor loadings are linearly dependent, so the target exposures cannot be met. Remove "
      "duplicate or very similar stocks."),
-    ("Unknown target factor", "The chosen target factor is not part of this factor model."),
-    ("Unknown factor model", "Unknown factor model; choose FF5 or FF3."),
-    ("is not above the GMVP's",
-     "That target return is not reachable: it must be above the minimum-variance portfolio's expected return "
-     "({detail}). Choose a higher target."),
-    ("is below the GMVP's",
-     "That target risk is not reachable: it must be above the minimum-variance portfolio's volatility ({detail}). "
-     "Choose a higher target."),
+    ("RF is the risk-free rate, not a factor",
+     "RF is the risk-free rate, not a factor: the target must be one of Mkt-RF, SMB, HML, RMW or CMA."),
+    ("Unknown target factor", "The chosen target factor is not one of the five Fama-French factors."),
+    ("the loadings are not identified",
+     "The factor regressions cannot be estimated on these dates: the factors are linearly dependent over the "
+     "period, so the stocks' loadings are not identified. Choose a longer period."),
     ("lam must be", "The risk aversion must be a number greater than zero."),
     ("must be before", "The start date must be before the end date."),
     ("is in the future", "The start date is in the future."),
@@ -65,21 +62,6 @@ WARNING_RULES = [
 ERROR_FRAGMENTS = [f for f, _ in ERROR_RULES]
 WARNING_FRAGMENTS = [f for f, _ in WARNING_RULES]
 
-# ---------------------------------------------------------------- backtest errors (phase 4; checked before ERROR_RULES)
-# None of these fragments occurs in another library message; tests/test_backtest_tab.py triggers each of them.
-BACKTEST_ERROR_RULES = [
-    ("No test days",
-     "The backtest needs more return days than the training window: you have {days} return days and a training "
-     "window of {train} days. Shorten the training window or choose an earlier start date."),
-    ("is below MIN_TRADING_DAYS", "The training window must be at least {minimum} days; you chose {train}."),
-    ("hold_days must be at least 1", "The holding period must be at least one day."),
-    ("Training window has",
-     "Each training window has {days} days for {stocks} stocks, but it needs at least {minimum} days and more "
-     "days than stocks. Use a longer training window or fewer stocks."),
-]
-BACKTEST_ERROR_FRAGMENTS = [f for f, _ in BACKTEST_ERROR_RULES]
-
-
 def _fields(fragment, msg):
     """The specific values (numbers, dates, tickers) taken from the library message for the explanation.
 
@@ -87,14 +69,11 @@ def _fields(fragment, msg):
     shows the library's own message, so no value is ever lost).
     """
     if fragment == "at least as many stocks":
-        m = re.search(r"K = (\d+) factors but only M = (\d+) stocks", msg)
-        return m and {"detail": f"the factor model has {m.group(1)} factors but only {m.group(2)} stocks have data"}
+        m = re.search(r"(\d+) factors but only (\d+) stocks", msg)
+        return m and {"detail": f"there are {m.group(1)} factors but only {m.group(2)} stocks have data"}
     if fragment == "outside the factor data":
         m = re.search(r"factor data \((\S+) to (\S+)\)", msg)
         return m and {"detail": f"{m.group(1)} to {m.group(2)}"}
-    if fragment in ("is not above the GMVP's", "is below the GMVP's"):
-        m = re.search(r"GMVP's (\S+?%)", msg)
-        return m and {"detail": m.group(1)}
     if fragment == "At least 2 tickers with data are needed":
         m = re.search(r"got (\[.*?\])", msg)
         return m and {"detail": m.group(1)}
@@ -111,15 +90,6 @@ def _fields(fragment, msg):
     if fragment in ("No price data returned for", "No prices for", "have shorter price history"):
         m = re.findall(r"\[(.*?)\]", msg)
         return {"detail": ", ".join(x.replace("'", "") for x in m)} if m else None
-    if fragment == "No test days":
-        m = re.search(r"No test days: (\d+) days of returns but a training window of (\d+) days", msg)
-        return m and {"days": m.group(1), "train": m.group(2)}
-    if fragment == "is below MIN_TRADING_DAYS":
-        m = re.search(r"train_days = (\d+) is below MIN_TRADING_DAYS = (\d+)", msg)
-        return m and {"train": m.group(1), "minimum": m.group(2)}
-    if fragment == "Training window has":
-        m = re.search(r"Training window has (\d+) days for (\d+) stocks; need at least (\d+) days", msg)
-        return m and {"days": m.group(1), "stocks": m.group(2), "minimum": m.group(3)}
     return None
 
 
@@ -149,10 +119,7 @@ def _explain(rules, msg):
 
 def explain_error(exc_or_msg):
     """Plain-language version of a library ValueError (or its message)."""
-    msg = str(exc_or_msg)
-    if matching_fragment(msg, BACKTEST_ERROR_RULES):
-        return _explain(BACKTEST_ERROR_RULES, msg)
-    return _explain(ERROR_RULES, msg)
+    return _explain(ERROR_RULES, str(exc_or_msg))
 
 
 def explain_warning(msg):

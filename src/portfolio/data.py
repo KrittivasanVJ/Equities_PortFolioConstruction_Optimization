@@ -10,6 +10,7 @@ import logging
 import warnings
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yfinance as yf
 
@@ -299,3 +300,29 @@ def price_coverage(tickers, start, end, cache_path=None):
     start_limited_by = [t for t in tickers if first[t] == first.max()] if first.nunique() > 1 else []
     end_limited_by = [t for t in tickers if last[t] == last.min()] if last.nunique() > 1 else []
     return table, start_limited_by, end_limited_by
+
+
+def log_returns(prices):
+    """Daily log returns ln(P_t / P_{t-1}) of adjusted closes, dates x tickers.
+
+    A day without both prices has no return: the first day (and any gap) is dropped, as for the simple returns in 1d.
+    """
+    return np.log(prices / prices.shift(1)).dropna()
+
+
+def load_log_returns(tickers, start, end, cache_path=None):
+    """Daily log returns of adjusted closes, as in notebook 04, step 1f.
+
+    Runs load_returns (which brings the cache up to date and applies its checks and warnings), then computes
+    ln(P_t / P_{t-1}) from the same cached prices over [start, end]; the dates are those of the simple returns.
+
+    Returns:
+        pd.DataFrame: daily log returns (dates x valid tickers, in the order load_returns returns them).
+    """
+    simple = load_returns(tickers, start, end, cache_path=cache_path)
+    prices = read_cache(cache_path)[list(simple.columns)].loc[pd.Timestamp(start):pd.Timestamp(end)]
+    logret = log_returns(prices)
+    if not logret.index.equals(simple.index):
+        raise ValueError("log and simple returns do not cover the same dates.")
+    logret.index.name = "Date"
+    return logret

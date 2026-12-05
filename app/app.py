@@ -41,12 +41,15 @@ def load_prices(tickers_sorted, start, end, cache_path):
 
 
 @st.cache_data(show_spinner=False)
-def load_factors(model):
-    return pf.load_ff_factors(model)
+def load_log(tickers_sorted, start, end, cache_path):
+    """Daily log returns for the minimum-norm portfolio (notebook 04), with the library's warnings."""
+    return record(pf.load_log_returns, list(tickers_sorted), start, end, cache_path=cache_path)
 
 
-def factor_names(model):
-    return list(load_factors(model)[0].columns)
+@st.cache_data(show_spinner=False)
+def load_factor_file():
+    """The Fama-French five-factor file: the five factors and RF, in decimals."""
+    return pf.load_ff5()
 
 
 @st.cache_data(show_spinner=False)
@@ -61,16 +64,16 @@ def cached_coverage(names, start, end, cache_path, cache_mtime):
 
 
 # ---------------------------------------------------------------- portfolio computations (library calls only, cached)
-SETTING_KEYS = {"GMVP": [], "Mean-variance": ["mode", "lam", "target_return", "target_vol", "rf"],
-                "Minimum-norm": ["model", "target", "intercept", "capital"]}
+SETTING_KEYS = {"GMVP": [], "Mean-variance": ["lam", "rf"], "Minimum-norm": ["target", "capital"]}
 
 
 @st.cache_data(show_spinner=False)
-def compute(choice, settings, data_key, _returns):
+def compute(choice, settings, data_key, _returns, _log_returns=None):
     """Weights and statistics of the chosen portfolio, all from the library.
 
-    data_key identifies the returns (tickers, dates, cache file and its modification time); the DataFrame itself
-    (`_returns`, not hashed by st.cache_data) is the one load_prices returned for that key.
+    data_key identifies the returns (tickers, dates, cache file and its modification time); the DataFrames
+    themselves (`_returns`, and `_log_returns` for minimum-norm; not hashed by st.cache_data) are the ones the
+    cached loaders returned for that key.
     """
     returns = _returns
     names = list(returns.columns)
@@ -84,37 +87,30 @@ def compute(choice, settings, data_key, _returns):
         if choice == "GMVP":
             w, lam = w_g, None
         else:
-            if settings["mode"] == inputs.MV_MODES[0]:
-                lam = settings["lam"]
-            elif settings["mode"] == inputs.MV_MODES[1]:
-                lam = pf.lambda_for_target_return(mu, Sigma, settings["target_return"])
-            else:
-                lam = pf.lambda_for_target_vol(mu, Sigma, settings["target_vol"])
+            lam = settings["lam"]
             w, wm = record(pf.mean_variance_weights, mu, Sigma, lam)
             res["warnings"] += wm
         chosen = choice if choice == "GMVP" else f"Mean-variance (lambda = {lam:.4g})"
-        rows = {chosen: w, "Equal weight": w_eq}
-        if choice == "Mean-variance":
-            rows["GMVP"] = w_g
-        res["stats"] = {k: {**pf.annualised_stats(v, mu, Sigma, rf=rf), "Gross exposure": pf.exposure(v)["gross"]}
-                        for k, v in rows.items()}
+        if choice == "Mean-variance":                                # the frontier chart's marked portfolios
+            res["stats"] = {k: pf.annualised_stats(v, mu, Sigma, rf=rf)
+                            for k, v in {chosen: w, "Equal weight": w_eq, "GMVP": w_g}.items()}
         res.update(weights=pd.Series(w, index=names), lam=lam, rf=rf, exposure=pf.exposure(w), chosen=chosen)
     else:
-        F, rf_d, excess = pf.factor_inputs(returns, settings["model"])
-        (B, alpha, r2, E), we = record(pf.estimate_loadings, excess, F, settings["intercept"])
+        F, rf_d, L = pf.factor_inputs(_log_returns)                  # notebook 04: log returns, five factors, RF
+        (B, alpha, r2, E), we = record(pf.estimate_loadings, L, F)
         w = pf.minimum_norm_weights(B, settings["target"])
         k = list(B.index).index(settings["target"])
-        decomp = pf.intercept_decomposition(excess, w, alpha)
+        decomp = pf.intercept_decomposition(L, w, alpha, rf=rf_d)
         target_returns = F[settings["target"]]
         res.update(weights=pd.Series(w, index=names), exposure=pf.exposure(w), B=B,
                    table=pf.weightage_table(w, names, capital=settings["capital"]),
                    achieved=pf.achieved_exposures(B, w), target=pd.Series(pf.unit_vector(len(B), k), index=B.index),
-                   tracking=pf.tracking_stats(decomp["portfolio"], target_returns), decomp=decomp,
-                   growth={"mimicking portfolio (excess return)": pf.growth_path(decomp["portfolio"]),
+                   decomp=decomp,
+                   growth={"mimicking portfolio (stock positions)": pf.log_growth(decomp["portfolio"]),
                            f"{settings['target']} factor": pf.growth_path(target_returns),
-                           "portfolio minus its weighted intercept": pf.growth_path(
+                           "portfolio minus its weighted intercept": pf.log_growth(
                                decomp["portfolio minus intercept"])},
-                   growth_dates=excess.index)
+                   growth_dates=L.index)
         res["warnings"] += we
     return res
 
@@ -228,10 +224,10 @@ def charts_tab(choice, settings, res, returns, data_key):
             st.caption(f"More than {len(views.TICKER_PALETTE)} tickers: the colours repeat.")
     else:
         target = settings["target"]
-        mkey = (data_key, settings["model"], settings["intercept"], target)
+        mkey = (data_key, target)
         views.show_spec(spec("heatmap_spec", mkey,
                              (views.matrix_frame(res["B"], "factor", "stock", "loading"), "stock", "factor", "loading",
-                              f"Factor loadings B ({settings['model']}, in-sample; rows = factors, columns = stocks)",
+                              "Factor loadings B (FF5, in-sample; rows = factors, columns = stocks)",
                               "+.2f", names, list(res["B"].index), None, 0.8)), views.heatmap_height(len(res["B"])))
         views.show_spec(spec("exposures_spec", mkey, (res["achieved"], res["target"])), 300)
         views.show_spec(spec("growth_spec", mkey, (views.growth_frame({k: (res["growth_dates"], g)
@@ -246,121 +242,6 @@ def charts_tab(choice, settings, res, returns, data_key):
                      hide_index=True)
         st.caption("The dashed line removes the portfolio's weighted intercept w'alpha from each day's return; what "
                    "remains moves with the target factor plus the residual noise.")
-
-
-# ---------------------------------------------------------------- backtest (library calls only, cached)
-METHOD = {"GMVP": "gmvp", "Mean-variance": "mv", "Minimum-norm": "mn"}
-
-
-@st.cache_data(show_spinner="Running the backtest ...")
-def backtest_data(data_key, _returns, choice, settings_items, lam, train_days, hold_days, cost_bps, _w):
-    """Rolling out-of-sample backtest of the chosen portfolio and its benchmark (notebook 05), plus the in-sample
-    row of the same portfolio. Keyed on the data, the portfolio settings and the backtest settings."""
-    settings = dict(settings_items)
-    method = METHOD[choice]
-    rf = settings.get("rf", 0.0)
-    if method == "mn":
-        bt, warn = record(pf.min_norm_backtest, _returns, train_days, hold_days, settings["target"], settings["model"],
-                          settings["intercept"], cost_bps)
-        in_sample = pf.in_sample_summary(bt["inputs"][1], _w, excess=True)
-        detail = pf.tracking_attribution(bt)
-    else:
-        bt, warn = record(pf.stock_backtest, _returns, method, train_days, hold_days, lam if lam else 1.0, cost_bps)
-        in_sample = pf.in_sample_summary(_returns, _w, rf=rf)
-        detail = pf.predicted_vs_realised(bt, method)
-    keys = (method, pf.BENCHMARK[method])
-    return {"summary": pf.backtest_summary(bt, method, rf), "in_sample": in_sample, "detail": detail,
-            "growth": {k: pf.growth_drawdown(bt["net"][k]) for k in keys}, "dates": bt["net"].index,
-            "n_rebalances": len(bt["records"]), "rf": rf, "warnings": sorted(set(warn)), "method": method}
-
-
-def backtest_tab(choice, settings, res, returns, data_key, chosen_settings, first_day, last_day):
-    st.subheader("Rolling backtest (out-of-sample)")
-    st.markdown("At each rebalance the weights are estimated from the previous **training** days only, then held "
-                "unchanged for the next **holding** days; the portfolio's realised returns over those days are what "
-                "an investor following the rule would have earned. Nothing runs until you press **Run backtest**.")
-    with st.form("bt_form"):
-        c1, c2, c3 = st.columns(3)
-        train = c1.number_input("Training days", min_value=pf.MIN_TRADING_DAYS, value=252, step=21, key="bt_train")
-        hold = c2.number_input("Holding days", min_value=1, value=21, step=1, key="bt_hold")
-        cost = c3.number_input("Costs (bps per unit of turnover)", min_value=0.0, value=0.0, step=5.0, key="bt_cost")
-        run = st.form_submit_button("Run backtest", type="primary", key="bt_run")
-    settings_items = tuple(sorted(chosen_settings.items()))
-    this_run = (data_key, choice, settings_items, int(train), int(hold), float(cost))
-    if run:
-        st.session_state["bt_ran_for"] = this_run
-    ran_for = st.session_state.get("bt_ran_for")
-    if ran_for is None:
-        st.info("Choose the settings and press Run backtest.")
-        return
-    if ran_for != this_run:
-        st.info("The data, the portfolio settings or the backtest settings changed since the last run; press Run "
-                "backtest to run it again.")
-        return
-    try:
-        bd = backtest_data(data_key, returns, choice, settings_items, res.get("lam"), int(train), int(hold),
-                           float(cost), res["weights"].to_numpy())
-    except ValueError as exc:
-        st.error(messages.explain_error(exc))
-        return
-    for m in bd["warnings"]:
-        st.warning("In some training windows: " + messages.explain_warning(m))
-    method, bench = bd["method"], pf.BENCHMARK[bd["method"]]
-    target = settings.get("target")
-    names = {"gmvp": "GMVP", "mv": f"Mean-variance (lambda = {res.get('lam') or 0:.4g})",
-             "mn": f"Minimum-norm ({target})", "ew": "Equal weight", "factor": f"{target} factor"}
-    dates = bd["dates"]
-    rows = {f"{names[method]} (out-of-sample)": bd["summary"][method],
-            f"{names[bench]} (out-of-sample)": bd["summary"][bench],
-            f"{names[method]} (in-sample)": bd["in_sample"]}
-    sharpe = "Sharpe (excess returns)" if method == "mn" else f"Sharpe (rf = {bd['rf']:.2%})"
-    views.backtest_table(rows, sharpe)
-    st.caption(f"Out-of-sample: {dates[0].date()} to {dates[-1].date()} ({len(dates):,} days, {bd['n_rebalances']} "
-               f"rebalances), training {int(train)} days, holding {int(hold)} days, costs {float(cost):g} bps per unit "
-               f"of turnover. The in-sample row is the whole-sample portfolio of the other tabs, held over {first_day} to "
-               f"{last_day}." + (" Minimum-norm and its factor are excess returns." if method == "mn" else ""))
-    series = [names[method], names[bench]]
-    growth_df, dd_df, ruins = views.backtest_frames({names[k]: bd["growth"][k] for k in (method, bench)}, dates)
-    views.show_spec(spec("backtest_growth_spec", ("bt growth", ran_for), (growth_df, ruins, series)), 320)
-    views.show_spec(spec("backtest_drawdown_spec", ("bt drawdown", ran_for), (dd_df, series)), 240)
-    if len(ruins):
-        st.warning("Ruined (value of 1 reached zero): " + ", ".join(f"{r['series']} on {r['date'].date()}"
-                                                                 for _, r in ruins.iterrows()) + ".")
-    d = bd["detail"]
-    if method == "gmvp":
-        c1, c2 = st.columns(2)
-        with c1:
-            views.show_spec(spec("predicted_realised_spec", ("bt pr", ran_for),
-                                 (d, "volatility", "GMVP: predicted vs realised volatility per holding period")), 360)
-        with c2:
-            views.show_spec(spec("predicted_realised_time_spec", ("bt prt", ran_for),
-                                 (d, "volatility", "GMVP volatility per holding period")), 360)
-    elif method == "mv":
-        c1, c2 = st.columns(2)
-        with c1:
-            views.show_spec(spec("predicted_realised_spec", ("bt prr", ran_for),
-                                 (d, "return", "Mean-variance: predicted vs realised return")), 360)
-        with c2:
-            views.show_spec(spec("predicted_realised_spec", ("bt prv", ran_for),
-                                 (d, "volatility", "Mean-variance: predicted vs realised volatility")), 360)
-    else:
-        st.markdown(f"**Tracking {target}:** out-of-sample vs in-sample")
-        views.tracking_table(d, target)
-        views.show_spec(spec("exposures_spec", ("bt expo", ran_for),
-                             (d["realised exposures"], d["target"], "realised (out-of-sample)",
-                              "Realised factor exposures vs target e_k (out-of-sample)")), 300)
-        st.markdown(f"**Where the return gap came from** (out-of-sample, annualised): the portfolio's excess return "
-                    f"{d['portfolio return']:+.2%} vs the {target} factor's {d['factor return']:+.2%}, a gap of "
-                    f"{d['gap']:+.2%}.")
-        views.attribution_tables(d)
-        st.caption("Each stock's out-of-sample excess return is split, by a regression over the test period, into "
-                   "a factor part and a stock-specific part (its intercept plus residual); with the weights held, "
-                   "the two parts add up exactly to the portfolio's return. The split uses the whole test period's "
-                   "loadings (hindsight): it explains the result, it is not something the strategy could know.")
-    st.markdown("**How to read this.** *Design:* every weight is estimated from past data only (the training "
-                "window before each rebalance). *Simplifications:* no transaction costs unless you set them, "
-                "shorting is free and margin is ignored. *Hindsight:* the ticker list was chosen knowing how these "
-                "companies did, so even out-of-sample results flatter the method.")
 
 
 def data_tab(choice, settings, request, returns, load_warnings, cache_path, data_key):
@@ -401,11 +282,11 @@ def data_tab(choice, settings, request, returns, load_warnings, cache_path, data
                           "Correlation of daily returns (in-sample)", ".2f", used, used, 1.0)),
                     views.heatmap_height(len(used)))
     if choice == "Minimum-norm":
-        F = load_factors(settings["model"])[0]
+        X_ff = load_factor_file()
         st.subheader("Factor data")
-        st.markdown(f"**Model:** {settings['model']} ({', '.join(F.columns)}) &nbsp; **File:** "
-                    f"`data/{pf.FF_FILES[settings['model']]}` &nbsp; **Coverage:** {F.index[0].date()} to "
-                    f"{F.index[-1].date()} ({len(F):,} trading days)")
+        st.markdown(f"**Model:** FF5 ({', '.join(pf.FACTOR_NAMES)}; RF only for the cash remainder) &nbsp; **File:** "
+                    f"`data/{pf.FF5_FILE}` &nbsp; **Coverage:** {X_ff.index[0].date()} to "
+                    f"{X_ff.index[-1].date()} ({len(X_ff):,} trading days)")
 
 
 # ---------------------------------------------------------------- page
@@ -414,7 +295,7 @@ st.caption("GMVP, mean-variance and minimum-norm (factor-mimicking) portfolios f
            "All figures are in-sample: estimated and evaluated on the same period.")
 
 cache_path = inputs.app_cache_path(ROOT)
-request, settings = inputs.sidebar(factor_names)
+request, settings = inputs.sidebar()
 choice = settings["portfolio"]
 
 problems = inputs.validate_request(request)
@@ -426,8 +307,10 @@ if problems:
 tickers, start, end = request["tickers"], str(request["start"]), str(request["end"])
 try:
     if choice == "Minimum-norm":                                     # coverage first: no download for impossible dates
-        pf.check_factor_coverage(start, end, load_factors(settings["model"])[0])
+        pf.check_factor_coverage(start, end, load_factor_file())
     returns, load_warnings = load_prices(tuple(sorted(tickers)), start, end, str(cache_path))
+    log_ret = (load_log(tuple(sorted(tickers)), start, end, str(cache_path))[0] if choice == "Minimum-norm"
+               else None)
 except ValueError as exc:
     st.error(messages.explain_error(exc))
     st.stop()
@@ -435,6 +318,8 @@ except Exception as exc:                                             # network o
     st.error(messages.download_failed(exc))
     st.stop()
 returns = returns[[t for t in tickers if t in returns.columns]]      # back to the user's ticker order
+if log_ret is not None:
+    log_ret = log_ret[list(returns.columns)]
 
 views.banner(tickers, list(returns.columns), returns, load_warnings)
 first_day, last_day = returns.index[0].date(), returns.index[-1].date()   # the period actually used (for labels)
@@ -445,7 +330,7 @@ if len(returns) < pf.TRADING_DAYS:
 
 try:
     chosen_settings = {k: settings[k] for k in SETTING_KEYS[choice] if k in settings}
-    res = compute(choice, chosen_settings, data_key, returns)
+    res = compute(choice, chosen_settings, data_key, returns, log_ret)
     prices, price_date, last_available = cached_last_prices(tuple(res["names"]), end, str(cache_path),
                                                             Path(cache_path).stat().st_mtime)
     (positions, cash), alloc_warnings = record(pf.allocate_shares, res["weights"], prices, settings["capital"],
@@ -456,10 +341,9 @@ except ValueError as exc:
 for m in res["warnings"]:
     st.warning(messages.explain_warning(m))
 
-# Selecting a tab reruns the script, so the heavy tabs (Charts, Data, Backtest) are drawn only while they are
-# open; Weights and Risk and return are cheap and always drawn.
-tab_w, tab_r, tab_c, tab_d, tab_b = st.tabs(["Weights", "Risk and return", "Charts", "Data", "Backtest"],
-                                            key="main_tab", on_change="rerun")
+# Selecting a tab reruns the script, so the heavy tabs (Charts, Data) are drawn only while they are open;
+# Weights is cheap and always drawn.
+tab_w, tab_c, tab_d = st.tabs(["Weights", "Charts", "Data"], key="main_tab", on_change="rerun")
 label = {"GMVP": "GMVP", "Mean-variance": "Mean-variance", "Minimum-norm": f"Minimum-norm ({settings.get('target')})"}
 with tab_w:
     left, right = st.columns([1, 1])
@@ -481,7 +365,7 @@ with tab_w:
     if choice == "Minimum-norm":
         st.subheader("Portfolio weightage, including cash")
         views.weightage_view(res["table"], settings["capital"])
-        st.caption("Positions per $1 of capital on excess returns; the cash line (T-bills at the risk-free rate) "
+        st.caption("Positions per $1 of capital; the cash line (the remainder of capital, in T-bills at the risk-free rate) "
                    "includes the proceeds of short positions, so the column totals 100%.")
     views.allocation_view(positions, cash, settings["capital"], price_date, last_available, settings["whole_shares"],
                           alloc_warnings)
@@ -490,21 +374,6 @@ with tab_w:
                        file_name=views.results_filename(choice, settings.get("target"), first_day, last_day),
                        mime="text/csv", key="download")
 
-with tab_r:
-    if choice in ("GMVP", "Mean-variance"):
-        st.subheader("Risk and return (in-sample, annualised)")
-        if res["lam"] is not None:
-            st.markdown(f"**Risk aversion lambda used:** {res['lam']:.4g}")
-        views.stats_table(res["stats"], f"In-sample: estimated and evaluated on {first_day} to {last_day}; Sharpe "
-                                        f"ratio with a risk-free rate of {res['rf']:.2%} a year.")
-    else:
-        st.subheader(f"Factor exposures (in-sample, {settings['model']})")
-        views.exposures_table(res["achieved"], res["target"])
-        t = res["tracking"]
-        c1, c2 = st.columns(2)
-        c1.metric(f"Tracking error vs {settings['target']} (in-sample, annualised)", f"{t['tracking error']:.2%}")
-        c2.metric(f"Correlation with {settings['target']} (in-sample)", f"{t['correlation']:.3f}")
-
 with tab_c:
     if tab_c.open:
         charts_tab(choice, settings, res, returns, data_key)
@@ -512,7 +381,3 @@ with tab_c:
 with tab_d:
     if tab_d.open:
         data_tab(choice, settings, request, returns, load_warnings, cache_path, data_key)
-
-with tab_b:
-    if tab_b.open:
-        backtest_tab(choice, settings, res, returns, data_key, chosen_settings, first_day, last_day)
