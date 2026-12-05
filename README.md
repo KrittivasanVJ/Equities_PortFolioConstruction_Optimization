@@ -56,7 +56,7 @@ dependent ones, and RF cannot be chosen as the target factor.
 |---|---|---|
 | Data: tickers and dates chosen by the user, adjusted closes, daily returns | `01_data` | sidebar (tickers, dates), banner and **Data** tab |
 | Global minimum-variance portfolio | `02_gmvp` | portfolio **GMVP**: **Weights**, **Charts** (risk contributions, volatility comparison) |
-| Mean-variance portfolio (risk aversion λ) | `03_mean_variance` | portfolio **Mean-variance**: λ slider (log scale) and the risk-free rate for the tangency portfolio; frontier and weights against λ |
+| Mean-variance portfolio (risk aversion λ) | `03_mean_variance` | portfolio **Mean-variance**: λ slider (log scale, 0.5 to 10,000); frontier with the tangency portfolio at rf = 0, and weights against λ |
 | Minimum-norm factor-mimicking portfolio | `04_minimum_norm` | portfolio **Minimum-norm**: mimics HML with the five FF5 factors; weightage table with cash, loadings, exposures |
 | Out-of-sample check of the three methods (extension) | `05_backtest` | not in the app: the rolling backtest is in the notebook only |
 
@@ -128,9 +128,9 @@ The app opens with the eight default tickers (AAPL, MSFT, JPM, XOM, JNJ, PG, KO,
 has three tabs: **Weights** (weights, share allocation and CSV download), **Charts** and **Data**. Everything in the
 app is in-sample; the out-of-sample analysis is in `notebooks/05_backtest.ipynb`.
 
-The sidebar keeps the settings of a demo: for **Mean-variance**, the risk aversion λ (a log-scale slider, default 5)
-and the risk-free rate used for the tangency (maximum-Sharpe) portfolio in the Charts tab; for **Minimum-norm**,
-the target factor is fixed to HML (value), shown as a label. The library builds a mimicking portfolio for any of the
+The sidebar keeps the settings of a demo: for **Mean-variance**, the risk aversion λ only (a log-scale slider from
+0.5 to 10,000, default 5); the Charts tab marks the tangency (maximum-Sharpe) portfolio at rf = 0, with Sharpe
+ratio = return / volatility. For **Minimum-norm**, the target factor is fixed to HML (value), shown as a label. The library builds a mimicking portfolio for any of the
 five factors; this is tested but not offered in the sidebar.
 
 ## Data
@@ -164,7 +164,7 @@ number is copied from that notebook's executed output.
   with one small short (AAPL −3.2%). Out-of-sample the low risk held up (volatility **12.55%**, maximum drawdown
   −14.3%), but the return was modest: 6.62% a year, and 1 grew to 1.26 against 2.03 for equal weight.
 * **Mean-variance.** At λ = 5 the in-sample portfolio has an expected return of **50.28%** at 29.47% volatility, and
-  the maximum-Sharpe (tangency) portfolio at λ ≈ 9.67 reaches a Sharpe ratio of **1.78** (return 32.9%,
+  the maximum-Sharpe (tangency) portfolio at λ ≈ 9.67 reaches a Sharpe ratio of **1.78** (rf = 0; return 32.9%,
   volatility 18.4%). Out-of-sample the same rule (λ = 5) earned 0.40% a year arithmetically (−16.54% geometric) at
   **60.5%** volatility, with a maximum drawdown of −74.2%, an average gross exposure of 6.75 and an average turnover
   of 3.39 per rebalance: the expected returns estimated from one year of data did not persist, and the leverage

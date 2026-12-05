@@ -33,8 +33,9 @@ code: the reusable logic lives in the `src/portfolio/` package.
   backtest is in notebook 05 only); Charts and Data are drawn only while open
   (`st.tabs(..., on_change="rerun")`). Chart-spec tests are in
   `tests/test_app_charts.py`. Sidebar (demo simplifications): mean-variance has
-  only the lambda slider (log scale, default 5) and the risk-free rate (for the
-  tangency portfolio); minimum-norm has no model, intercept or target choice,
+  only the lambda slider (log scale, 0.5 to 10,000, default 5); the app uses
+  rf = 0 (Sharpe ratio = return / volatility, tangency at rf = 0) and the
+  library keeps its rf arguments; minimum-norm has no model, intercept or target choice,
   the target is `inputs.MN_TARGET = "HML"` shown as a label (the library
   accepts every factor target). Library results and finished
   Vega-Lite chart specs are cached with `st.cache_data` under a small data key

@@ -337,7 +337,8 @@ def volatility_comparison_spec(comparison):
 
 
 LINE_KINDS = ["efficient frontier (upper branch)", "lower branch (inefficient)"]
-MARK_KINDS = ["GMVP", "tangency (max Sharpe)", "equal weight"]
+TANGENCY_KIND = "tangency (max Sharpe, rf = 0)"                     # the app uses rf = 0
+MARK_KINDS = ["GMVP", TANGENCY_KIND, "equal weight"]
 FRONTIER_KINDS = LINE_KINDS + ["chosen portfolio"] + MARK_KINDS + ["single stocks"]
 LINE_LEGEND = alt.Legend(orient="right", labelLimit=260, symbolType="stroke", symbolSize=900, symbolStrokeWidth=2)
 MARK_LEGEND = alt.Legend(orient="right", labelLimit=260, symbolSize=140, symbolStrokeWidth=0.6)
