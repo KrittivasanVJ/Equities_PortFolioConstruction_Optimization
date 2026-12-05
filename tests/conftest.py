@@ -88,4 +88,4 @@ def factor_data(log_returns):
 @pytest.fixture(scope="session")
 def golden():
     return {name: json.loads((GOLDEN / f"{name}.json").read_text(encoding="utf-8"))
-            for name in ["gmvp", "mv", "min_norm", "backtest"]}
+            for name in ["gmvp", "mv", "min_norm"]}

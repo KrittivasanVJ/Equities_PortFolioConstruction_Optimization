@@ -154,8 +154,6 @@
  ],
  "cash": 0.2777086379062793,
  "capital": 100000,
- "tracking_error_in_sample": 0.1933484133380244,
- "tracking_corr_in_sample": 0.6134050098310891,
  "intercept_annual": -0.13128763344647942,
  "intercept_contributions": {
   "NVDA": -0.16429274917583403,

@@ -81,8 +81,6 @@ def test_mean_variance_golden(golden, moments):
     assert g["have_tangency"]
     w_tan, lam_tan = pf.tangency_weights(mu, Sigma, rf=g["rf"])
     close(w_tan, g["weights_tangency"]); close(lam_tan, g["lam_tan"])
-    close(pf.lambda_for_target_return(mu, Sigma, g["target_return"]), g["lam_for_target_return"])
-    close(pf.lambda_for_target_vol(mu, Sigma, g["target_vol"]), g["lam_for_target_vol"])
 
 
 # ============================================================ golden values: minimum-norm (notebook 04)
@@ -101,35 +99,6 @@ def test_minimum_norm_golden(golden, factor_data):
     assert table.columns[1] == g["weightage"]["dollars_column"]
     close(table.iloc[:, 0], g["weightage"]["weight"]); close(table.iloc[:, 1], g["weightage"]["dollars"])
     close(table.loc["Cash (T-bills at RF)"].iloc[0], g["cash"])
-
-
-# ============================================================ golden values: backtest (notebook 05)
-def test_backtest_golden(golden, returns, factor_data):
-    g = golden["backtest"]
-    s = g["settings"]
-    F, rf, L = factor_data
-    r = returns.loc[L.index]
-    bt = pf.rolling_backtest(r, L, F, rf, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["LAM"], s["TARGET_FACTOR"],
-                             s["COST_BPS"])
-    assert len(bt["records"]) == g["n_rebalances"] and str(bt["net"].index[0].date()) == g["first_test_day"]
-    net, off = bt["net"], bt["records"][0]["s"]
-    labels = {"GMVP": "gmvp", f"Mean-variance (lambda = {s['LAM']:g})": "mv", "Equal weight": "ew",
-              f"Minimum-norm ({s['TARGET_FACTOR']})": "mn", f"{s['TARGET_FACTOR']} factor": "factor"}
-    assert set(labels) == set(g["summary"])
-    for label, key in labels.items():
-        exp = g["summary"][label]
-        st = pf.perf_stats(net[key])
-        stx = st if key == "factor" else pf.perf_stats(net[key], rf.iloc[off:])      # mn: total return, like GMVP
-        close(st["ann. return (arith.)"], exp["ann. return (arith.)"])
-        assert exp["geometric return"] == ("ruined" if st["ruined"] else f"{st['geometric return']:+.2%}")
-        close(st["volatility"], exp["volatility"]); close(st["Sharpe"], exp["Sharpe (RF = 0)"])
-        close(stx["Sharpe"], exp["Sharpe (excess over RF)"]); close(st["max drawdown"], exp["max drawdown"])
-        turnover = bt["turnover"][key].iloc[1:].mean() if key in pf.METHODS else 0.0
-        close(turnover, exp["avg turnover"])
-        if key in pf.METHODS:
-            close(bt["gross_exposure"][key].mean(), exp["avg gross exposure"])
-    te = np.std(net["mn"] - net["factor"], ddof=1) * np.sqrt(pf.TRADING_DAYS)
-    close(te, g["tracking_error"]); close(np.corrcoef(net["mn"], net["factor"])[0, 1], g["tracking_corr"])
 
 
 # ============================================================ bad input: data pipeline (notebook 02, Part 1)
@@ -217,10 +186,8 @@ def test_mean_variance_rejects_bad_mu(moments):
     raises("mu contains non-finite", pf.mean_variance_weights, np.where(np.arange(len(mu)) == 0, np.nan, mu), Sigma, 5.0)
 
 
-def test_target_and_tangency_errors(moments):
+def test_tangency_errors(moments):
     mu, Sigma = moments
-    raises("is not above the GMVP's", pf.lambda_for_target_return, mu, Sigma, 0.01)
-    raises("is below the GMVP's", pf.lambda_for_target_vol, mu, Sigma, 0.05)
     raises("no tangency portfolio exists", pf.tangency_weights, mu, Sigma, rf=0.50)
 
 
@@ -252,24 +219,7 @@ def test_factor_files_parse():
     assert not X.isna().any().any() and X.abs().to_numpy().max() < 1                     # decimals, not percent
 
 
-# ============================================================ bad input: backtest (05 B2h)
-def test_backtest_guards(returns, factor_data):
-    F, rf, L = factor_data
-    r = returns.loc[L.index]
-    raises("below MIN_TRADING_DAYS", pf.rolling_backtest, r, L, F, rf, 30, 21, 5.0, "HML")
-    raises("No test days", pf.rolling_backtest, r, L, F, rf, len(r), 21, 5.0, "HML")
-    raises("Training window has 40 days", pf.window_weights, r.iloc[:40], L.iloc[:40], F.iloc[:40], 5.0, "HML")
-    few = list(r.columns[:4])
-    raises("5 factors but only 4 stocks", pf.rolling_backtest, r[few], L[few], F, rf, 252, 21, 5.0, "HML",
-           methods=("mn",))
-    raises("needs RF for the cash remainder", pf.rolling_backtest, r, L, F, None, 252, 21, 5.0, "HML",
-           methods=("mn",))
-    raises("must share the same dates", pf.rolling_backtest, r.iloc[1:], L, F, rf, 252, 21, 5.0, "HML")
-
-
 def test_ruin_handling():
-    st = pf.perf_stats(np.array([0.01, -1.5, 0.02]))
-    assert st["ruined"] and st["max drawdown"] == -1.0 and np.isnan(st["geometric return"])
     g = pf.growth_path([0.01, -1.5, 0.02])
     assert g[1] == 0.0 and np.isnan(g[2])
 
@@ -289,14 +239,8 @@ def test_budget_and_exposure_properties(moments, factor_data):
     assert np.isclose(table.iloc[:-1, 0].sum(), 1.0, rtol=0, atol=1e-12) and table.loc["Total"].iloc[0] == pytest.approx(1)
 
 
-def test_target_inversions_hit_their_targets(moments):
+def test_tangency_is_a_mean_variance_portfolio(moments):
     mu, Sigma = moments
-    lam_r = pf.lambda_for_target_return(mu, Sigma, 0.25)
-    w_r = pf.mean_variance_weights(mu, Sigma, lam_r)
-    assert np.isclose(w_r @ mu * 252, 0.25, rtol=1e-10)
-    lam_v = pf.lambda_for_target_vol(mu, Sigma, 0.20)
-    w_v = pf.mean_variance_weights(mu, Sigma, lam_v)
-    assert np.isclose(np.sqrt(w_v @ Sigma @ w_v * 252), 0.20, rtol=1e-10)
     w_tan, lam_tan = pf.tangency_weights(mu, Sigma)
     np.testing.assert_allclose(w_tan, pf.mean_variance_weights(mu, Sigma, lam_tan), rtol=1e-10, atol=1e-13)
 

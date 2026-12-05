@@ -1,6 +1,6 @@
 """Export golden values for the parity tests by running the NOTEBOOKS' own code (not the library).
 
-For each of notebooks 02 to 05 the script executes the notebook's code cells in order, up to the start of Part C
+For each of notebooks 02 to 04 the script executes the notebook's code cells in order, up to the start of Part C
 (Part C downloads extra tickers), in a fresh namespace:
   * the price cache is a temporary copy of tests/fixtures/prices_default.csv (CACHE_PATH is redirected right after
     the notebook's imports cell); the Fama-French files are the committed originals in data/, read only;
@@ -83,7 +83,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         out = {}
-        for nb_name in ["02_gmvp", "03_mean_variance", "04_minimum_norm", "05_backtest"]:
+        for nb_name in ["02_gmvp", "03_mean_variance", "04_minimum_norm"]:
             cache_copy = Path(tmp) / f"prices_{nb_name}.csv"
             shutil.copy(FIXTURE, cache_copy)
             fixture_hash = sha(cache_copy)
@@ -111,8 +111,6 @@ def main():
           "names": m["names"], "lam": m["LAM"], "rf": m["RF"], "A": m["A_"], "C": m["C_"],
           "weights_lam": arr(m["w_mv"]), "have_tangency": bool(m["have_tangency"]),
           "lam_tan": float(m["lam_tan"]), "weights_tangency": arr(m["w_tan"]),
-          "target_return": m["TARGET_RETURN"], "lam_for_target_return": float(m["lam_ret"]),
-          "target_vol": m["TARGET_VOL"], "lam_for_target_vol": float(m["lam_vol"]),
           # phase 3: A5's lambda grid and weights path; A6's frame and frontier. The branch points apply the
           # notebook's own var_frontier to the m grids that A6's plot_frontier draws (300 points per branch).
           "B_const": float(m["B_"]), "D_const": float(m["D_"]), "lambdas": arr(m["LAMBDAS"]),
@@ -129,9 +127,6 @@ def main():
                 "B": [arr(row) for row in n["Bm"]], "alpha": arr(n["alpha"]),
                 "r2": arr(n["r2"]), "weights_by_factor": {f: arr(n["W_all"][f]) for f in n["fnames"]},
                 "weights_target": arr(n["w_mn"]), "cash": float(n["cash"]), "capital": n["CAPITAL"],
-                # 04 A7: in-sample tracking of the target factor (te is the daily std; annualised as in the notebook)
-                "tracking_error_in_sample": float(n["te"]) * float(np.sqrt(252)),
-                "tracking_corr_in_sample": float(n["corr_p"]),
                 # phase 3: 04 A7's intercept decomposition and the final values of its growth-of-1 lines
                 "intercept_annual": float(n["alpha_p"]) * 252,
                 "intercept_contributions": {k: float(v) for k, v in n["contrib"].items()},
@@ -142,29 +137,7 @@ def main():
                 "weightage": {"index": list(wt.index), "weight": arr(wt.iloc[:, 0]), "dollars": arr(wt.iloc[:, 1]),
                               "position": list(wt["position"]), "dollars_column": wt.columns[1]}}
 
-    b = out["05_backtest"]
-    res = b["res_tab"]
-    backtest = {"source": "notebooks/05_backtest.ipynb (executed up to Part C on the fixture)",
-                "settings": {k: b[k] for k in ["TICKERS", "START", "END", "TRAIN_DAYS", "HOLD_DAYS", "LAM",
-                                                "TARGET_FACTOR", "COST_BPS"]},
-                "n_rebalances": len(b["recs"]), "first_test_day": str(b["net"].index[0].date()),
-                "summary": {row: {c: (res.loc[row, c] if isinstance(res.loc[row, c], str) else float(res.loc[row, c]))
-                                  for c in res.columns} for row in res.index},
-                "tracking_error": float(b["te_oos"]), "tracking_corr": float(b["corr_oos"]),
-                # phase 4 (the app's Backtest tab): 05 A4, A5, A6 and A9, read from the notebook's namespace
-                "test_starts": [str(r["test_start"].date()) for r in b["recs"]],
-                "gmvp_predicted_vol": arr(b["pred_g"]), "gmvp_realised_vol": arr(b["real_g"]),
-                "mv_predicted_return": arr(b["pred_mv_r"]), "mv_realised_return": arr(b["real_mv_r"]),
-                "mv_predicted_vol": arr(b["pred_mv_v"]), "mv_realised_vol": arr(b["real_mv_v"]),
-                "tracking_error_in_sample": float(b["te_in"]), "tracking_corr_in_sample": float(b["corr_in"]),
-                "realised_exposures": {f: float(v) for f, v in b["expo_tab"]["realised (out-of-sample)"].items()},
-                "return_portfolio": float(b["ann_p"]), "return_factor": float(b["ann_f"]),
-                "cash_part": float(b["cash_ann"]),
-                "factor_part": {f: float(v) for f, v in b["by_factor"].items()},
-                "stock_specific_part": {k: float(v) for k, v in b["by_stock"].items()},
-                "final_value_of_1": {k: float(v) for k, v in b["fin"].items()}}
-
-    for name, obj in [("gmvp", gmvp), ("mv", mv), ("min_norm", min_norm), ("backtest", backtest)]:
+    for name, obj in [("gmvp", gmvp), ("mv", mv), ("min_norm", min_norm)]:
         (GOLDEN / f"{name}.json").write_text(json.dumps(obj, indent=1), encoding="utf-8")
 
     # Cross-check against the outputs saved in the committed (executed) notebooks.
@@ -178,8 +151,6 @@ def main():
                                 + ", ".join(f"{nm} {x:+.2%}" for nm, x in zip(m["names"], m["w_mv"]))),
         "04 official weights": ("04_minimum_norm", f"w_mn is still exactly the official {n['TARGET_FACTOR']}-mimicking weights: "
                                 + ", ".join(f"{nm} {x:+.2%}" for nm, x in zip(n["names"], n["w_mn"]))),
-        "05 tracking": ("05_backtest", f"minimum-norm vs {b['TARGET_FACTOR']}: tracking error {b['te_oos']:.2%}, "
-                        f"correlation {b['corr_oos']:.3f} (out-of-sample)"),
     }
     for label, (nb_name, line) in checks.items():
         assert line in saved_text(nb_name), f"{label}: golden value does not match the saved notebook output"

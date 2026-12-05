@@ -136,23 +136,6 @@ def allocation_view(positions, cash, capital, price_date, last_available, whole_
                 "(includes the proceeds of any short positions; margin and borrowing costs are ignored)")
 
 
-def stats_table(rows, caption):
-    """Annualised in-sample statistics, one row per portfolio."""
-    df = pd.DataFrame(rows).T
-    fmt = {c: ("{:.2f}" if c in ("Sharpe ratio", "Gross exposure") else "{:.2%}") for c in df.columns}
-    st.dataframe(df.style.format(fmt), width="stretch")
-    st.caption(caption)
-    return df
-
-
-def exposures_table(achieved, target):
-    """Achieved factor exposures B w next to the target e_k."""
-    df = pd.DataFrame({"target e_k": target, "achieved B w (in-sample)": achieved})
-    # display only: values below the shown precision (floating-point noise ~1e-17) are printed as 0, not "-0.0000"
-    st.dataframe(df.style.format(lambda x: f"{(0.0 if abs(x) < 5e-5 else x):+.4f}"), width="stretch")
-    return df
-
-
 # ======================================================================== chart data (pure reshaping)
 def risk_contribution_frame(names, weights, contributions):
     """Long table for 02 A11's chart: one row per (portfolio, ticker, measure)."""
@@ -445,10 +428,10 @@ def heatmap_spec(df, x, y, value, title, fmt, x_sort, y_sort, symmetric_max=None
     return _spec(rect + text)
 
 
-def exposures_spec(achieved, target, label="achieved B w (in-sample)",
-                   title="Factor exposures: achieved B w vs target e_k (in-sample)"):
-    """Achieved (or realised) exposures against the target e_k, per factor; every bar is labelled with its value,
-    so a zero exposure reads 0.00 instead of looking missing."""
+def exposures_spec(achieved, target):
+    """Achieved exposures B w against the target e_k, per factor; every bar is labelled with its value, so a zero
+    exposure reads 0.00 instead of looking missing."""
+    label, title = "achieved B w (in-sample)", "Factor exposures: achieved B w vs target e_k (in-sample)"
     df = pd.concat([pd.DataFrame({"factor": target.index, "exposure": target.to_numpy(), "which": "target e_k"}),
                     pd.DataFrame({"factor": achieved.index, "exposure": achieved.to_numpy(), "which": label})],
                    ignore_index=True)
@@ -483,126 +466,3 @@ def growth_spec(df, target):
                                                    legend=None),
                          tooltip=["series", "date:T", alt.Tooltip("value of 1:Q", format=".3f")]))
 
-
-def backtest_growth_spec(df, ruins, names):
-    """05 A9: growth of 1 (stops at zero; an x marks ruin) for the portfolio and its benchmark, out-of-sample."""
-    color = alt.Color("series:N", scale=alt.Scale(domain=names, range=[BLUE, ORANGE]), title=None,
-                      legend=alt.Legend(orient="bottom", labelLimit=320))
-    lines = (alt.Chart(df, title="Growth of 1 (out-of-sample)").mark_line(strokeWidth=1.4)
-             .encode(x=alt.X("date:T", title="date"), y=alt.Y("value of 1:Q", title="value of 1"), color=color,
-                     tooltip=["series", "date:T", alt.Tooltip("value of 1:Q", format=".3f")]))
-    one = alt.Chart(pd.DataFrame({"value of 1": [1.0]})).mark_rule(color="black", strokeDash=[4, 3],
-                                                                    strokeWidth=0.8).encode(y="value of 1:Q")
-    layers = lines + one
-    if len(ruins):
-        layers = layers + (alt.Chart(ruins).mark_point(shape="cross", size=200, filled=True, strokeWidth=2)
-                           .encode(x="date:T", y="value of 1:Q", color=color,
-                                   tooltip=["series", alt.Tooltip("date:T", title="ruined on")]))
-    return _spec(layers)
-
-
-def backtest_drawdown_spec(df, names):
-    """05 A9: drawdown from the previous peak (-100% from a ruin on), out-of-sample."""
-    return _spec(alt.Chart(df, title="Drawdown from the previous peak (out-of-sample)").mark_line(strokeWidth=1.2)
-                 .encode(x=alt.X("date:T", title="date"),
-                         y=alt.Y("drawdown:Q", axis=alt.Axis(format="%"), title="drawdown"),
-                         color=alt.Color("series:N", scale=alt.Scale(domain=names, range=[BLUE, ORANGE]), title=None,
-                                         legend=alt.Legend(orient="bottom", labelLimit=320)),
-                         tooltip=["series", "date:T", alt.Tooltip("drawdown:Q", format=".1%")]))
-
-
-def predicted_realised_spec(df, what, title):
-    """05 A4/A5: realised against predicted per holding period, with the realised = predicted line."""
-    pred, real = f"predicted {what}", f"realised {what}"
-    df = df[[pred, real]].dropna()
-    lo = min(min(df[pred]), min(df[real]), 0.0)                # display range of the 45-degree line
-    hi = max(max(df[pred]), max(df[real]))
-    line = pd.DataFrame({pred: [lo, hi], real: [lo, hi]})
-    pts = (alt.Chart(df.reset_index(), title=f"{title} (annualised)").mark_point(filled=True, size=50, color=BLUE)
-           .encode(x=alt.X(f"{pred}:Q", axis=alt.Axis(format="%"), title="predicted (training window)"),
-                   y=alt.Y(f"{real}:Q", axis=alt.Axis(format="%"), title="realised (next holding period)"),
-                   tooltip=[alt.Tooltip("test start:T"), alt.Tooltip(f"{pred}:Q", format=".1%"),
-                            alt.Tooltip(f"{real}:Q", format=".1%")]))
-    diag = alt.Chart(line).mark_line(color="black", strokeDash=[5, 4], strokeWidth=1).encode(x=f"{pred}:Q",
-                                                                                           y=f"{real}:Q")
-    return _spec(pts + diag)
-
-
-def predicted_realised_time_spec(df, what, title):
-    """05 A4: predicted and realised values per holding period, through time."""
-    long = (df[[f"predicted {what}", f"realised {what}"]].reset_index()
-            .melt(id_vars="test start", var_name="series", value_name=what))
-    names = [f"predicted {what}", f"realised {what}"]
-    return _spec(alt.Chart(long, title=title).mark_line(point=True, strokeWidth=1.3)
-                 .encode(x=alt.X("test start:T", title="first day of the holding period"),
-                         y=alt.Y(f"{what}:Q", axis=alt.Axis(format="%"), title=f"{what} (annualised)"),
-                         color=alt.Color("series:N", scale=alt.Scale(domain=names, range=[BLUE, ORANGE]), title=None,
-                                         legend=alt.Legend(orient="bottom")),
-                         tooltip=["series", "test start:T", alt.Tooltip(f"{what}:Q", format=".1%")]))
-
-
-# ======================================================================== backtest tables and frames (display only)
-BACKTEST_COLUMNS = ["ann. return (arith.)", "geometric return", "volatility", "Sharpe", "max drawdown", "avg turnover",
-                    "avg gross exposure"]
-
-
-def backtest_frame(rows, sharpe_label):
-    """The summary rows as a table: geometric return shown as "ruined" where the strategy was ruined."""
-    df = pd.DataFrame(rows).T
-    for c in BACKTEST_COLUMNS:
-        if c != "geometric return":
-            df[c] = pd.to_numeric(df[c]).astype(float)          # numeric columns, so a missing value shows as "-"
-    df["geometric return"] = ["ruined" if r else g for g, r in zip(df["geometric return"], df["ruined"])]
-    return df[BACKTEST_COLUMNS].rename(columns={"Sharpe": sharpe_label})
-
-
-def backtest_table(rows, sharpe_label):
-    df = backtest_frame(rows, sharpe_label)
-    pct = lambda fmt: (lambda x: "-" if x is None or not isinstance(x, (int, float)) or x != x else format(x, fmt))
-    fmt = {"ann. return (arith.)": pct("+.2%"), "volatility": pct(".2%"), sharpe_label: pct(".2f"),
-           "max drawdown": pct(".1%"), "avg turnover": pct(".2f"), "avg gross exposure": pct(".2f"),
-           "geometric return": lambda x: x if isinstance(x, str) else pct("+.2%")(x)}
-    # placeholder: the text for values that are not defined (turnover in-sample, gross exposure of a factor)
-    st.dataframe(df.style.format(fmt), width="stretch", placeholder="-")
-    return df
-
-
-def backtest_frames(growth, dates):
-    """{series: (growth, drawdown, ruin position)} -> long tables for the growth and drawdown charts, and the ruins."""
-    g = pd.concat([pd.DataFrame({"date": dates, "value of 1": v[0], "series": k}) for k, v in growth.items()],
-                  ignore_index=True)
-    d = pd.concat([pd.DataFrame({"date": dates, "drawdown": v[1], "series": k}) for k, v in growth.items()],
-                  ignore_index=True)
-    ruins = pd.DataFrame([{"date": dates[v[2]], "value of 1": 0.0, "series": k} for k, v in growth.items()
-                          if v[2] is not None], columns=["date", "value of 1", "series"])
-    return g, d, ruins
-
-
-def tracking_table(d, target):
-    df = pd.DataFrame({"out-of-sample": [d["tracking error"], d["correlation"]],
-                       "in-sample (whole-sample portfolio)": [d["tracking error (in-sample)"],
-                                                              d["correlation (in-sample)"]]},
-                      index=[f"tracking error vs {target} (annualised)", f"correlation with {target}"])
-    st.dataframe(df.style.format("{:.2%}", subset=pd.IndexSlice[df.index[0], :])
-                 .format("{:.3f}", subset=pd.IndexSlice[df.index[1], :]), width="stretch")
-    return df
-
-
-def attribution_tables(d):
-    """05 A6: the factor part per factor and the stock-specific part per stock, with their totals, and the cash
-    part (the remainder of capital at RF); the three totals add up to the portfolio's return."""
-    st.markdown(f"Total factor part {d['factor part total']:+.2%} + total stock-specific part "
-                f"{d['stock-specific total']:+.2%} + cash part (remainder at RF) {d['cash part']:+.2%} = portfolio "
-                f"return {d['portfolio return']:+.2%}.")
-    c1, c2 = st.columns(2)
-    f = d["factor part"].to_frame("factor part (annualised)")
-    f.loc["Total factor part"] = d["factor part total"]
-    s_ = d["stock-specific part"].to_frame("stock-specific part (annualised)")
-    s_.loc["Total stock-specific part"] = d["stock-specific total"]
-    with c1:
-        st.dataframe(f.rename_axis("factor").reset_index().style.format({"factor part (annualised)": "{:+.2%}"}),
-                     width="stretch", hide_index=True)
-    with c2:
-        st.dataframe(s_.rename_axis("stock").reset_index()
-                     .style.format({"stock-specific part (annualised)": "{:+.2%}"}), width="stretch", hide_index=True)
-    return f, s_

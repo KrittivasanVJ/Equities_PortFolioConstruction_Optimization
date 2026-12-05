@@ -24,12 +24,6 @@ ERROR_RULES = [
     ("the loadings are not identified",
      "The factor regressions cannot be estimated on these dates: the factors are linearly dependent over the "
      "period, so the stocks' loadings are not identified. Choose a longer period."),
-    ("is not above the GMVP's",
-     "That target return is not reachable: it must be above the minimum-variance portfolio's expected return "
-     "({detail}). Choose a higher target."),
-    ("is below the GMVP's",
-     "That target risk is not reachable: it must be above the minimum-variance portfolio's volatility ({detail}). "
-     "Choose a higher target."),
     ("lam must be", "The risk aversion must be a number greater than zero."),
     ("must be before", "The start date must be before the end date."),
     ("is in the future", "The start date is in the future."),
@@ -68,21 +62,6 @@ WARNING_RULES = [
 ERROR_FRAGMENTS = [f for f, _ in ERROR_RULES]
 WARNING_FRAGMENTS = [f for f, _ in WARNING_RULES]
 
-# ---------------------------------------------------------------- backtest errors (phase 4; checked before ERROR_RULES)
-# None of these fragments occurs in another library message; tests/test_backtest_tab.py triggers each of them.
-BACKTEST_ERROR_RULES = [
-    ("No test days",
-     "The backtest needs more return days than the training window: you have {days} return days and a training "
-     "window of {train} days. Shorten the training window or choose an earlier start date."),
-    ("is below MIN_TRADING_DAYS", "The training window must be at least {minimum} days; you chose {train}."),
-    ("hold_days must be at least 1", "The holding period must be at least one day."),
-    ("Training window has",
-     "Each training window has {days} days for {stocks} stocks, but it needs at least {minimum} days and more "
-     "days than stocks. Use a longer training window or fewer stocks."),
-]
-BACKTEST_ERROR_FRAGMENTS = [f for f, _ in BACKTEST_ERROR_RULES]
-
-
 def _fields(fragment, msg):
     """The specific values (numbers, dates, tickers) taken from the library message for the explanation.
 
@@ -95,9 +74,6 @@ def _fields(fragment, msg):
     if fragment == "outside the factor data":
         m = re.search(r"factor data \((\S+) to (\S+)\)", msg)
         return m and {"detail": f"{m.group(1)} to {m.group(2)}"}
-    if fragment in ("is not above the GMVP's", "is below the GMVP's"):
-        m = re.search(r"GMVP's (\S+?%)", msg)
-        return m and {"detail": m.group(1)}
     if fragment == "At least 2 tickers with data are needed":
         m = re.search(r"got (\[.*?\])", msg)
         return m and {"detail": m.group(1)}
@@ -114,15 +90,6 @@ def _fields(fragment, msg):
     if fragment in ("No price data returned for", "No prices for", "have shorter price history"):
         m = re.findall(r"\[(.*?)\]", msg)
         return {"detail": ", ".join(x.replace("'", "") for x in m)} if m else None
-    if fragment == "No test days":
-        m = re.search(r"No test days: (\d+) days of returns but a training window of (\d+) days", msg)
-        return m and {"days": m.group(1), "train": m.group(2)}
-    if fragment == "is below MIN_TRADING_DAYS":
-        m = re.search(r"train_days = (\d+) is below MIN_TRADING_DAYS = (\d+)", msg)
-        return m and {"train": m.group(1), "minimum": m.group(2)}
-    if fragment == "Training window has":
-        m = re.search(r"Training window has (\d+) days for (\d+) stocks; need at least (\d+) days", msg)
-        return m and {"days": m.group(1), "stocks": m.group(2), "minimum": m.group(3)}
     return None
 
 
@@ -152,10 +119,7 @@ def _explain(rules, msg):
 
 def explain_error(exc_or_msg):
     """Plain-language version of a library ValueError (or its message)."""
-    msg = str(exc_or_msg)
-    if matching_fragment(msg, BACKTEST_ERROR_RULES):
-        return _explain(BACKTEST_ERROR_RULES, msg)
-    return _explain(ERROR_RULES, msg)
+    return _explain(ERROR_RULES, str(exc_or_msg))
 
 
 def explain_warning(msg):

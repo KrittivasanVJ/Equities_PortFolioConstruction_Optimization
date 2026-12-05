@@ -55,25 +55,26 @@ dependent ones, and RF cannot be chosen as the target factor.
 | Guideline item | Notebook | App |
 |---|---|---|
 | Data: tickers and dates chosen by the user, adjusted closes, daily returns | `01_data` | sidebar (tickers, dates), banner and **Data** tab |
-| Global minimum-variance portfolio | `02_gmvp` | portfolio **GMVP**: **Weights**, **Risk and return**, **Charts** (risk contributions, volatility comparison) |
-| Mean-variance portfolio (risk aversion λ) | `03_mean_variance` | portfolio **Mean-variance**: λ slider (log scale) and the risk-free rate for the Sharpe ratio; frontier and weights against λ |
+| Global minimum-variance portfolio | `02_gmvp` | portfolio **GMVP**: **Weights**, **Charts** (risk contributions, volatility comparison) |
+| Mean-variance portfolio (risk aversion λ) | `03_mean_variance` | portfolio **Mean-variance**: λ slider (log scale) and the risk-free rate for the tangency portfolio; frontier and weights against λ |
 | Minimum-norm factor-mimicking portfolio | `04_minimum_norm` | portfolio **Minimum-norm**: mimics HML with the five FF5 factors; weightage table with cash, loadings, exposures |
-| Out-of-sample check of the three methods (extension) | `05_backtest` | **Backtest** tab: rolling backtest of the chosen portfolio against its benchmark |
+| Out-of-sample check of the three methods (extension) | `05_backtest` | not in the app: the rolling backtest is in the notebook only |
 
 Every notebook explains the mathematics in Markdown before the code, validates each method with `assert` statements
-and runs top to bottom. Notebooks 02 to 05 are self-contained; the app uses the same functions from the
-`src/portfolio/` library, which the tests keep identical to the notebooks.
+and runs top to bottom. Notebooks 02 to 05 are self-contained; the app uses the functions of notebooks 02 to 04
+from the `src/portfolio/` library, which the tests keep identical to the notebooks. The out-of-sample analysis
+(rolling backtest) is in `notebooks/05_backtest.ipynb` only.
 
 ## Project structure
 
 ```
 notebooks/            01_data ... 05_backtest: the reference explanations (executed, with outputs)
-src/portfolio/        the library the app imports: data, factors, gmvp, mean_variance, min_norm, metrics, backtest
+src/portfolio/        the library the app imports: data, factors, gmvp, mean_variance, min_norm, metrics
 src/portfolio_lib.py  compatibility layer used only by notebook 01
 app/                  Streamlit app: app.py (entry point), inputs.py, views.py, messages.py, requirements.txt
-tests/                pytest suite; fixtures/ (frozen prices) and golden/ (values exported from the notebooks)
+tests/                pytest suite; fixtures/ (frozen prices) and golden/ (values exported from notebooks 02-04)
 scripts/              export_golden.py (regenerates tests/golden/), check_fresh_clone.py (deployment check)
-data/                 Fama-French factor files, seed_prices.csv; local price caches (not committed)
+data/                 Fama-French five-factor file, seed_prices.csv; local price caches (not committed)
 docs/screenshots/     screenshots of the app used in this README
 requirements.txt      all dependencies (notebooks, tests and app), pinned
 ```
@@ -123,14 +124,14 @@ streamlit run app/app.py
 ```
 
 The app opens with the eight default tickers (AAPL, MSFT, JPM, XOM, JNJ, PG, KO, NVDA) from 2021-01-01 to
-2025-12-31. Tickers and dates are applied with **Compute**; the portfolio and its settings apply immediately. The
-**Backtest** tab runs only when you press **Run backtest**.
+2025-12-31. Tickers and dates are applied with **Compute**; the portfolio and its settings apply immediately. It
+has three tabs: **Weights** (weights, share allocation and CSV download), **Charts** and **Data**. Everything in the
+app is in-sample; the out-of-sample analysis is in `notebooks/05_backtest.ipynb`.
 
 The sidebar keeps the settings of a demo: for **Mean-variance**, the risk aversion λ (a log-scale slider, default 5)
-and the risk-free rate used for the Sharpe ratio; for **Minimum-norm**, the target factor is fixed to HML (value),
-shown as a label. The library also finds λ for a target return or a target volatility
-(`lambda_for_target_return`, `lambda_for_target_vol`) and builds a mimicking portfolio for any of the five factors;
-these are tested but not offered in the sidebar.
+and the risk-free rate used for the tangency (maximum-Sharpe) portfolio in the Charts tab; for **Minimum-norm**,
+the target factor is fixed to HML (value), shown as a label. The library builds a mimicking portfolio for any of the
+five factors; this is tested but not offered in the sidebar.
 
 ## Data
 
@@ -154,8 +155,9 @@ these are tested but not offered in the sidebar.
 
 All numbers are for the eight default tickers **in the 2021–2025 sample**; they come from the notebooks' printed
 output and the golden values in `tests/golden/`. In-sample means estimated and evaluated on the same data;
-out-of-sample means the rolling backtest of notebook 05 (weights from the previous 252 trading days, held for 21
-days, 48 rebalances, test period 2022-01-04 to 2025-12-31, no costs).
+out-of-sample means the rolling backtest of `notebooks/05_backtest.ipynb` (weights from the previous 252 trading
+days, held for 21 days, 48 rebalances, test period 2022-01-04 to 2025-12-31, no costs), and every out-of-sample
+number is copied from that notebook's executed output.
 
 * **GMVP.** In-sample volatility **12.13%** a year, against 15.70% for equal weight and 15.83% for the calmest
   single stock (KO): 23.4% lower than KO. The weights concentrate in the calm stocks (JNJ 29.8%, KO 25.1%, PG 16.2%)
@@ -168,11 +170,11 @@ days, 48 rebalances, test period 2022-01-04 to 2025-12-31, no costs).
   of 3.39 per rebalance: the expected returns estimated from one year of data did not persist, and the leverage
   amplified the error.
 * **Minimum-norm (HML, five factors, log returns).** In-sample the portfolio has exactly the target exposures (1 to
-  HML, 0 to the other factors) with 27.8% of capital left in cash, a tracking error of **19.33%** and a correlation
+  HML, 0 to the other factors) with 27.77% of capital left in cash, a tracking error of **19.33%** and a correlation
   of 0.613 with HML; its weighted intercept is −13.13% a year, mostly from the NVDA short (−16.43%). Out-of-sample
   the tracking error rose to **27.09%** and the correlation fell to 0.427; the portfolio's total return (positions
   plus the cash remainder at RF) was −15.43% a year against +3.83% for HML, a gap of −19.26 points. Most of the gap
-  is stock-specific (−15.86% a year, 82% of it); the factor part of the return was −1.20% a year instead of the
+  is stock-specific (−15.86% a year); the factor part of the return was −1.20% a year instead of the
   factor's +3.83%, and the cash remainder added +1.63%.
 
 In short: the GMVP's risk reduction is robust out of sample; the mean-variance and minimum-norm portfolios are
@@ -196,13 +198,12 @@ the notebooks explain each one in detail.
 
 ## Limitations
 
-* **In-sample estimates.** The Weights, Risk and return and Charts tabs estimate and evaluate on the same data, so
-  they show what was achievable with hindsight; the Backtest tab shows what a rule estimated from past data only
-  would have earned.
+* **In-sample estimates.** The app's tabs estimate and evaluate on the same data, so they show what was achievable
+  with hindsight; notebook 05 shows what a rule estimated from past data only would have earned.
 * **Hindsight in the ticker list.** The default tickers are large companies chosen today, knowing how they did;
   even the out-of-sample results flatter the methods (survivorship and selection bias).
-* **Costs and financing.** No transaction costs unless set in the Backtest tab; shorting is free and margin is
-  ignored.
+* **Costs and financing.** No transaction costs in the main backtest of notebook 05 (it shows the effect of costs
+  separately); shorting is free and margin is ignored.
 * **Estimation error.** Expected returns from a few years of daily data are very imprecise; mean-variance weights
   inherit this directly, and minimum-norm weights depend on the estimated loadings.
 * **Data.** Adjusted prices are re-based when dividends and splits occur, so share counts for past dates are
@@ -224,25 +225,20 @@ the notebooks explain each one in detail.
 
 ## Screenshots
 
-**GMVP**: weights and share allocation; risk contributions and the volatility comparison; backtest against equal
-weight.
+**GMVP**: weights and share allocation; risk contributions and the volatility comparison.
 
 ![GMVP weights](docs/screenshots/gmvp_weights.png)
 ![GMVP charts](docs/screenshots/gmvp_charts.png)
-![GMVP backtest](docs/screenshots/gmvp_backtest.png)
 
-**Mean-variance**: efficient frontier and weights against λ; backtest with predicted against realised return and
-volatility.
+**Mean-variance**: weights and share allocation; efficient frontier and weights against λ.
 
 ![Mean-variance weights](docs/screenshots/mean_variance_weights.png)
 ![Mean-variance charts](docs/screenshots/mean_variance_charts.png)
-![Mean-variance backtest](docs/screenshots/mean_variance_backtest.png)
 
-**Minimum-norm**: weightage table with cash; loadings, exposures and growth of 1 against the factor; backtest with
-tracking and the split of the return gap (factor part, stock-specific part and cash remainder).
+**Minimum-norm**: weightage table with cash (top of this README); loadings, exposures, growth of 1 against the
+factor and the contributions to the portfolio's intercept.
 
 ![Minimum-norm charts](docs/screenshots/minimum_norm_charts.png)
-![Minimum-norm backtest](docs/screenshots/minimum_norm_backtest.png)
 
 **Data** tab: coverage of each ticker before alignment, correlations and the factor data used.
 

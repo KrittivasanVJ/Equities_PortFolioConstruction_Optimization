@@ -4,7 +4,7 @@
    ignored (`git ls-files --cached --others --exclude-standard`), i.e. what a commit would contain. Ignored files
    such as data/prices.csv, data/app_prices.csv and .venv/ are left out.
 2. In a separate Python process started in that folder (so the copy's own src/ and app/ are imported), runs the app
-   with streamlit's AppTest: every portfolio through every tab, plus one backtest each, with yfinance.download
+   with streamlit's AppTest: every portfolio through every tab (Weights, Charts, Data), with yfinance.download
    disabled; the app must seed data/app_prices.csv from the committed data/seed_prices.csv.
 3. Starts `streamlit run app/app.py` headless from the copy, waits for /_stcore/health and checks the log.
 
@@ -37,11 +37,9 @@ at = AppTest.from_file("app/app.py", default_timeout=180)
 at.run()
 for choice in ["GMVP", "Mean-variance", "Minimum-norm"]:
     at.radio(key="portfolio").set_value(choice).run()
-    for tab in ["Weights", "Risk and return", "Charts", "Data", "Backtest"]:
+    for tab in ["Weights", "Charts", "Data"]:
         at.session_state["main_tab"] = tab
         at.run()
-        if tab == "Backtest":
-            at.button(key="bt_run").click().run()
         out["visited"] += 1
         if at.exception or at.error:
             out["problems"].append([choice, tab, [e.value[:300] for e in at.exception], [e.value for e in at.error]])
@@ -130,7 +128,7 @@ def main():
         res = run_apptest(dest)
         seeded = (dest / "data" / "app_prices.csv").read_bytes() == (dest / "data" / "seed_prices.csv").read_bytes()
         from_copy = Path(res["portfolio_file"]).resolve().is_relative_to(dest.resolve())
-        print(f"AppTest: {res['visited']} portfolio x tab visits (with one backtest each), problems: {res['problems']}")
+        print(f"AppTest: {res['visited']} portfolio x tab visits, problems: {res['problems']}")
         print(f"library imported from the copy: {from_copy}; app cache seeded from data/seed_prices.csv: {seeded}")
         healthy, log = run_server(dest)
         bad = [l for l in log.splitlines() if any(w in l for w in ("Error", "Traceback", "Exception", "Warning"))]

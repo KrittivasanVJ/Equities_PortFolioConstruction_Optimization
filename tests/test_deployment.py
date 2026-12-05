@@ -68,7 +68,7 @@ def test_no_absolute_or_windows_paths():
 
 
 def test_committed_data_needed_by_the_app():
-    for name in ["seed_prices.csv", "F-F_Research_Data_5_Factors_2x3_daily.csv", "F-F_Research_Data_Factors_daily.csv"]:
+    for name in ["seed_prices.csv", "F-F_Research_Data_5_Factors_2x3_daily.csv"]:
         assert (ROOT / "data" / name).is_file(), name
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").split()
     assert "data/prices.csv" in ignored and "data/app_prices.csv" in ignored and "data/seed_prices.csv" not in ignored
@@ -83,6 +83,6 @@ def test_fresh_clone_runs(tmp_path):
     assert "data/seed_prices.csv" in files and "app/app.py" in files
     assert not (tmp_path / "data" / "prices.csv").exists() and not (tmp_path / "data" / "app_prices.csv").exists()
     res = fc.run_apptest(tmp_path)
-    assert res["visited"] == 15 and res["problems"] == [], res["problems"]
+    assert res["visited"] == 9 and res["problems"] == [], res["problems"]
     assert Path(res["portfolio_file"]).resolve().is_relative_to(tmp_path.resolve())       # the copy's library
     assert (tmp_path / "data" / "app_prices.csv").read_bytes() == (tmp_path / "data" / "seed_prices.csv").read_bytes()

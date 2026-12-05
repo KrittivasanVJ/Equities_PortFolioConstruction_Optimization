@@ -32,14 +32,13 @@ def test_ff3_is_gone():
     for text in (_text(LIB_SOURCES), _text(APP_SOURCES)):
         assert "FF3" not in text and "F-F_Research_Data_Factors_daily" not in text
     assert pf.FF5_FILE == "F-F_Research_Data_5_Factors_2x3_daily.csv"
+    assert sorted(p.name for p in (ROOT / "data").glob("F-F_*")) == [pf.FF5_FILE]     # the FF3 file is deleted
 
 
 # ======================================================================== the intercept option is gone
-@pytest.mark.parametrize("fn", ["factor_inputs", "window_weights", "rolling_backtest", "min_norm_backtest",
-                                "min_norm_backtest_inputs"])
-def test_no_intercept_or_model_argument(fn):
-    params = inspect.signature(getattr(pf, fn)).parameters
-    assert "add_intercept" not in params and "model" not in params, (fn, list(params))
+def test_no_intercept_or_model_argument():
+    params = inspect.signature(pf.factor_inputs).parameters
+    assert "add_intercept" not in params and "model" not in params, list(params)
 
 
 def test_app_has_no_intercept_or_model_option():
@@ -50,24 +49,11 @@ def test_app_has_no_intercept_or_model_option():
 
 
 # ======================================================================== RF is never a regressor
-def test_rf_is_never_a_regressor(factor_data, returns, monkeypatch):
+def test_rf_is_never_a_regressor(factor_data):
     F, rf, L = factor_data
     assert list(F.columns) == FIVE and rf.name == "RF"
     B, alpha, r2, E = pf.estimate_loadings(L, F)
     assert list(B.index) == FIVE
-    seen = []
-    original = pf.backtest.estimate_loadings
-
-    def spy(returns_, factors_, *args, **kwargs):
-        seen.append(list(factors_.columns))
-        assert not args and not kwargs                         # always the default: an intercept
-        return original(returns_, factors_)
-    monkeypatch.setattr(pf.backtest, "estimate_loadings", spy)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        bt = pf.min_norm_backtest(L, 252, 21, "HML")
-    assert seen and all(cols == FIVE for cols in seen)
-    assert all(list(r["B"].index) == FIVE for r in bt["records"])
     with pytest.raises(ValueError, match="RF is the risk-free rate, not a factor"):
         pf.minimum_norm_weights(B, "RF")
 
@@ -92,21 +78,6 @@ def test_log_returns_first_day_dropped(cache_copy, log_returns, returns):
                                rtol=0, atol=1e-15)
 
 
-# ======================================================================== the cash remainder in the backtest return
-def test_backtest_return_includes_cash_at_rf(factor_data):
-    F, rf, L = factor_data
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        bt = pf.min_norm_backtest(L, 252, 21, "HML")
-    off = bt["records"][0]["s"]
-    for rec in bt["records"][:3] + bt["records"][-2:]:
-        w = rec["weights"]["mn"]
-        s, e = rec["s"], rec["e"]
-        expected = L.iloc[s:e].to_numpy() @ w + (1.0 - w.sum()) * rf.iloc[s:e].to_numpy()
-        np.testing.assert_array_equal(bt["gross"]["mn"].to_numpy()[s - off:e - off], expected)
-    assert abs(1.0 - bt["records"][0]["weights"]["mn"].sum()) > 0.01       # the cash term is not trivially zero
-
-
 # ======================================================================== 2023 to 2025: RF constant within each year
 def test_min_norm_2023_2025_runs(cache_copy):
     with warnings.catch_warnings():
@@ -122,10 +93,3 @@ def test_min_norm_2023_2025_runs(cache_copy):
     for k, factor in enumerate(FIVE):
         np.testing.assert_allclose(B.to_numpy() @ pf.minimum_norm_weights(B, factor), pf.unit_vector(5, k),
                                    rtol=0, atol=1e-10)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        bt = pf.min_norm_backtest(L0, 252, 21, "HML")
-    assert np.isfinite(bt["net"]["mn"]).all() and len(bt["records"]) >= 20
-    t = pf.tracking_attribution(bt)
-    assert t["factor part total"] + t["stock-specific total"] + t["cash part"] == pytest.approx(t["portfolio return"],
-                                                                                              rel=1e-10)

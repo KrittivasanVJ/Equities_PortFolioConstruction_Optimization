@@ -141,8 +141,6 @@ def _error_triggers(cache_copy, moments, factor_data, tmp_path):
         "RF is the risk-free rate, not a factor": lambda: pf.minimum_norm_weights(B_ok, "RF"),
         "Unknown target factor": lambda: pf.minimum_norm_weights(B_ok, "RMW"),
         "the loadings are not identified": lambda: pf.estimate_loadings(L, F_const),
-        "is not above the GMVP's": lambda: pf.lambda_for_target_return(mu, Sigma, -1.0),
-        "is below the GMVP's": lambda: pf.lambda_for_target_vol(mu, Sigma, 0.001),
         "lam must be": lambda: pf.mean_variance_weights(mu, Sigma, -1.0),
         "must be before": lambda: pf.load_returns(["AAPL", "MSFT"], "2022-01-01", "2021-01-01", cache_path=cache_copy),
         "is in the future": lambda: pf.load_returns(["AAPL", "MSFT"], "2099-01-01", "2099-12-31",
@@ -252,13 +250,6 @@ def test_equal_weights_and_exposure():
     assert pf.exposure(np.array([0.6, -0.2, 0.6])) == pytest.approx({"net": 1.0, "gross": 1.4})
 
 
-def test_portfolio_returns(returns):
-    w = pf.equal_weights(returns.shape[1])
-    rp = pf.portfolio_returns(returns, w)
-    assert rp.index.equals(returns.index)
-    np.testing.assert_allclose(rp.to_numpy(), returns.mean(axis=1).to_numpy(), rtol=0, atol=1e-15)
-
-
 def test_factor_inputs_matches_notebook_alignment(log_returns, factor_data):
     """04, step 1f: the log returns and the factor file joined on their common dates (inner join)."""
     F, rf, L = pf.factor_inputs(log_returns)
@@ -270,7 +261,7 @@ def test_factor_inputs_matches_notebook_alignment(log_returns, factor_data):
     pd.testing.assert_frame_equal(F, factor_data[0]); pd.testing.assert_frame_equal(L, factor_data[2])
 
 
-def test_min_norm_tracking_and_exposures_match_golden(factor_data, golden):
+def test_min_norm_exposures_match_golden(factor_data, golden):
     g = golden["min_norm"]
     F, rf, L = factor_data
     B, *_ = pf.estimate_loadings(L, F)
@@ -280,9 +271,6 @@ def test_min_norm_tracking_and_exposures_match_golden(factor_data, golden):
     assert list(achieved.index) == g["factors"]
     np.testing.assert_allclose(achieved.to_numpy(), pf.unit_vector(len(B), g["factors"].index(g["target"])),
                                atol=1e-12)
-    t = pf.tracking_stats(pf.portfolio_returns(L, w), F[g["target"]])
-    assert t["tracking error"] == pytest.approx(g["tracking_error_in_sample"], rel=1e-12)
-    assert t["correlation"] == pytest.approx(g["tracking_corr_in_sample"], rel=1e-12)
 
 
 def test_last_prices(cache_copy):
@@ -342,7 +330,7 @@ def _library_min_norm(columns):
 def test_app_defaults_compute(app, choice):
     app.radio(key="portfolio").set_value(choice).run()
     _no_errors(app)
-    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data", "Backtest"]   # phases 3-4: 5 tabs
+    assert [t.label for t in app.tabs] == ["Weights", "Charts", "Data"]                    # exactly three tabs
     assert sorted(_shown_weights(app).index) == sorted(DEFAULT_TICKERS)
 
 
@@ -471,14 +459,14 @@ def _tab(app, label):
     return app.tabs[TABS.index(label)]
 
 
-TABS = ["Weights", "Risk and return", "Charts", "Data", "Backtest"]
+TABS = ["Weights", "Charts", "Data"]
 
 
 def test_app_heavy_tabs_are_lazy(app):
-    """Charts and Data are not drawn while another tab is open; Weights and Risk and return always are."""
-    assert app.tabs[0].dataframe and app.tabs[1].dataframe
-    assert not list(_walk(app.tabs[2])) and not list(_walk(app.tabs[3]))
-    assert _charts(_tab(app, "Charts")) and not list(_walk(app.tabs[3]))
+    """Charts and Data are not drawn while another tab is open; Weights always is."""
+    assert app.tabs[0].dataframe
+    assert not list(_walk(app.tabs[1])) and not list(_walk(app.tabs[2]))
+    assert _charts(_tab(app, "Charts")) and not list(_walk(app.tabs[2]))
 
 
 def _seed_moments():
@@ -486,11 +474,17 @@ def _seed_moments():
     return (r, *pf.estimate_moments(r))
 
 
+def _mv_weights(mu, Sigma, lam):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return pf.mean_variance_weights(mu, Sigma, lam)
+
+
 @pytest.mark.parametrize("choice,n_charts", [("GMVP", 3), ("Mean-variance", 2), ("Minimum-norm", 3)])
 def test_app_charts_and_data_tabs_render(app, choice, n_charts):
     app.radio(key="portfolio").set_value(choice).run()
     _no_errors(app)
-    assert [t.label for t in app.tabs] == ["Weights", "Risk and return", "Charts", "Data", "Backtest"]
+    assert [t.label for t in app.tabs] == ["Weights", "Charts", "Data"]
     assert len(_charts(_tab(app, "Charts"))) == n_charts
     assert len(_charts(_tab(app, "Data"))) == 1                                  # the correlation heatmap
     assert len(_tab(app, "Data").dataframe) == 1
@@ -533,13 +527,13 @@ def test_app_frontier_points(app):
     np.testing.assert_allclose(curve["volatility"].to_numpy(), np.sqrt((C * m ** 2 - 2 * A * m + B) / D * 252),
                                rtol=1e-12)
     assert len(curve) == 600
-    # the chosen portfolio's point is the Risk and return tab's first row
+    # the chosen portfolio's point and the GMVP's are the library's annualised statistics of those weights
     chosen = data[data["kind"] == "chosen portfolio"].iloc[0]
-    risk = app.tabs[1].dataframe[0].value
-    assert chosen["volatility"] == risk.iloc[0]["Volatility"]
-    assert chosen["expected return"] == risk.iloc[0]["Expected return"]
+    lib = pf.annualised_stats(_mv_weights(mu, Sigma, 5), mu, Sigma)
+    assert chosen["volatility"] == lib["Volatility"]
+    assert chosen["expected return"] == lib["Expected return"]
     gm = data[data["kind"] == "GMVP"].iloc[0]
-    assert gm["volatility"] == risk.loc["GMVP", "Volatility"]
+    assert gm["volatility"] == pf.annualised_stats(pf.gmvp_weights(Sigma), mu, Sigma)["Volatility"]
     stocks = data[data["kind"] == "single stocks"].set_index("label")
     np.testing.assert_array_equal(stocks.loc[r.columns, "volatility"].to_numpy(),
                                   pf.asset_stats(r)["annualised volatility"].to_numpy())
@@ -562,15 +556,16 @@ def test_app_weights_path_marks_chosen_lambda(app):
 def test_app_lambda_change_updates_cached_charts(app):
     """The frontier and weights-path specs are cached; the chosen point and lambda marker must still follow lambda."""
     app.radio(key="portfolio").set_value("Mean-variance").run()
+    r, mu, Sigma = _seed_moments()
     for lam in [20, 5, 1000]:
         app.select_slider(key="lam").set_value(lam).run()
         _no_errors(app)
-        risk = app.tabs[1].dataframe[0].value
+        lib = pf.annualised_stats(_mv_weights(mu, Sigma, lam), mu, Sigma)
         frontier, path = _charts(_tab(app, "Charts"))
         chosen = next(f for f in _chart_frames(frontier) if "chosen portfolio" in set(f.get("kind", [])))
         assert len(chosen) == 1 and chosen["label"].iloc[0] == f"Mean-variance (lambda = {lam:.4g})"
-        assert chosen["volatility"].iloc[0] == risk.iloc[0]["Volatility"]
-        assert chosen["expected return"].iloc[0] == risk.iloc[0]["Expected return"]
+        assert chosen["volatility"].iloc[0] == lib["Volatility"]
+        assert chosen["expected return"].iloc[0] == lib["Expected return"]
         rule = next(f for f in _chart_frames(path) if "label" in f.columns)
         assert rule["lambda"].iloc[0] == lam
 
