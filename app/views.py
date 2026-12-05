@@ -589,7 +589,11 @@ def tracking_table(d, target):
 
 
 def attribution_tables(d):
-    """05 A6: the factor part per factor and the stock-specific part per stock, with their totals."""
+    """05 A6: the factor part per factor and the stock-specific part per stock, with their totals, and the cash
+    part (the remainder of capital at RF); the three totals add up to the portfolio's return."""
+    st.markdown(f"Total factor part {d['factor part total']:+.2%} + total stock-specific part "
+                f"{d['stock-specific total']:+.2%} + cash part (remainder at RF) {d['cash part']:+.2%} = portfolio "
+                f"return {d['portfolio return']:+.2%}.")
     c1, c2 = st.columns(2)
     f = d["factor part"].to_frame("factor part (annualised)")
     f.loc["Total factor part"] = d["factor part total"]

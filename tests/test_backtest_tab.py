@@ -90,6 +90,12 @@ def _seed_returns():
         return pf.load_returns(DEFAULT_TICKERS, DEFAULT_START, DEFAULT_END, cache_path=SEED)
 
 
+def _seed_log_returns(start=DEFAULT_START, end=DEFAULT_END):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return pf.load_log_returns(DEFAULT_TICKERS, start, end, cache_path=SEED)
+
+
 # ======================================================================== the Backtest tab
 def test_backtest_waits_for_the_button(app):
     tab = _tab(app, "Backtest")
@@ -106,7 +112,7 @@ def test_backtest_summary_equals_library_and_golden(app, golden, choice):
     r = _seed_returns()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        bt = (pf.min_norm_backtest(r, 252, 21, "HML") if method == "mn" else
+        bt = (pf.min_norm_backtest(_seed_log_returns()[list(r.columns)], 252, 21, "HML") if method == "mn" else
               pf.stock_backtest(r, method, 252, 21, 5.0))
     lib = pf.backtest_summary(bt, method)
     g = golden["backtest"]["summary"]
@@ -155,6 +161,9 @@ def test_backtest_detail_gmvp_and_min_norm(app, golden):
     assert tracking.iloc[1, 0] == g["tracking_corr"] and tracking.iloc[1, 1] == g["tracking_corr_in_sample"]
     factor_part = tab.dataframe[2].value.set_index("factor").iloc[:, 0]
     assert factor_part.drop("Total factor part").to_dict() == g["factor_part"]
+    texts = " ".join(m.value for m in tab.markdown)                   # the three parts add up to the total return
+    assert f"cash part (remainder at RF) {g['cash_part']:+.2%}" in texts
+    assert f"portfolio return {g['return_portfolio']:+.2%}" in texts and "total return" in texts
 
 
 def test_backtest_stale_settings(app):
@@ -169,7 +178,8 @@ def test_backtest_stale_settings(app):
 def test_backtest_gmvp_and_mv_never_load_factor_data(app, monkeypatch):
     def no_factors(*a, **k):
         raise AssertionError("factor data loaded for a GMVP / mean-variance backtest")
-    monkeypatch.setattr(pf.backtest, "load_ff_factors", no_factors)
+    monkeypatch.setattr(pf.backtest, "load_ff5", no_factors)
+    monkeypatch.setattr(pf.backtest, "align_with_factors", no_factors)
     for choice in ("GMVP", "Mean-variance"):
         tab = _run_backtest(app, choice)
         _no_errors(app)
@@ -188,10 +198,35 @@ def test_backtest_too_short_shows_numbers(app):
         [e.value for e in tab.error]
 
 
-def test_too_few_stocks_message_shows_numbers(returns):
+def test_too_few_stocks_message_shows_numbers(log_returns):
     with pytest.raises(ValueError) as info:
-        pf.min_norm_backtest(returns.iloc[:, :4], 252, 21, "HML")
+        pf.min_norm_backtest(log_returns.iloc[:, :4], 252, 21, "HML")
     assert "5 factors but only 4 stocks have data" in messages.explain_error(info.value)
+
+
+def test_app_min_norm_2023_2025_runs_and_backtests(app):
+    """2023 to 2025 (RF constant within 2023, 2024 and 2025): the five-factor regression without RF works."""
+    app.date_input(key="start_date").set_value(date(2023, 1, 1))
+    app.button(key="compute").click().run()
+    app.radio(key="portfolio").set_value("Minimum-norm").run()
+    _no_errors(app)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cols = list(pf.load_returns(DEFAULT_TICKERS, "2023-01-01", DEFAULT_END, cache_path=SEED).columns)
+    L = _seed_log_returns("2023-01-01", DEFAULT_END)[cols]                # the app's column order
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        F, rf, L_ = pf.factor_inputs(L)
+    B, *_ = pf.estimate_loadings(L_, F)
+    shown = app.tabs[0].dataframe[0].value["weight"].astype(float)
+    np.testing.assert_array_equal(shown.loc[B.columns].to_numpy(), pf.minimum_norm_weights(B, "HML"))
+    tab = _run_backtest(app, "Minimum-norm")
+    _no_errors(app)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        bt = pf.min_norm_backtest(L[list(B.columns)], 252, 21, "HML")
+    assert tab.dataframe[0].value.iloc[0]["ann. return (arith.)"] == pf.backtest_summary(bt, "mn")["mn"][
+        "ann. return (arith.)"]
 
 
 # ======================================================================== backtest error fragments, from the library

@@ -21,24 +21,24 @@ def gold(golden):
 
 
 @pytest.fixture(scope="module")
-def runs(returns, gold):
+def runs(returns, log_returns, gold):
     s = gold["settings"]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return {"gmvp": pf.stock_backtest(returns, "gmvp", s["TRAIN_DAYS"], s["HOLD_DAYS"]),
                 "mv": pf.stock_backtest(returns, "mv", s["TRAIN_DAYS"], s["HOLD_DAYS"], s["LAM"]),
-                "mn": pf.min_norm_backtest(returns, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["TARGET_FACTOR"],
-                                           s["FACTOR_MODEL"], s["ADD_INTERCEPT"], s["COST_BPS"])}
+                "mn": pf.min_norm_backtest(log_returns, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["TARGET_FACTOR"],
+                                           s["COST_BPS"])}
 
 
 # ======================================================================== stock-only backtest (no factor data)
 def test_stock_backtest_equals_full_engine(returns, factor_data, gold):
-    F, rf, excess = factor_data
+    F, rf, L = factor_data
     s = gold["settings"]
-    assert returns.index.equals(excess.index)                 # on the defaults the factor-aligned dates are the same
+    assert returns.index.equals(L.index)                      # on the defaults the factor-aligned dates are the same
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        full = pf.rolling_backtest(returns, excess, F, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["LAM"], s["TARGET_FACTOR"])
+        full = pf.rolling_backtest(returns, L, F, rf, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["LAM"], s["TARGET_FACTOR"])
         for method in ("gmvp", "mv"):
             alone = pf.stock_backtest(returns, method, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["LAM"])
             assert list(alone["net"].columns) == [method, "ew"]
@@ -51,7 +51,7 @@ def test_stock_backtest_needs_no_factor_data(returns):
     """Dates after the factor data (which ends 2026-08-31) still work for GMVP and mean-variance."""
     late = returns.copy()
     late.index = pd.bdate_range("2027-01-04", periods=len(late))
-    assert late.index[0] > pf.load_ff_factors("FF5")[0].index[-1]
+    assert late.index[0] > pf.load_ff5().index[-1]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         bt = pf.stock_backtest(late, "gmvp", 252, 21)
@@ -61,11 +61,12 @@ def test_stock_backtest_needs_no_factor_data(returns):
         pf.stock_backtest(returns, "mn", 252, 21)
 
 
-def test_min_norm_backtest_inputs(returns, factor_data):
-    R, EX, F, rf = pf.min_norm_backtest_inputs(returns, "FF5")
-    pd.testing.assert_frame_equal(EX, factor_data[2])
+def test_min_norm_backtest_inputs(log_returns, factor_data):
+    L, F, rf = pf.min_norm_backtest_inputs(log_returns)
+    pd.testing.assert_frame_equal(L, factor_data[2])
     pd.testing.assert_frame_equal(F, factor_data[0])
-    assert R.index.equals(EX.index)
+    pd.testing.assert_series_equal(rf, factor_data[1])
+    assert L.index.equals(F.index) and list(F.columns) == pf.FACTOR_NAMES and "RF" not in F.columns
 
 
 # ======================================================================== summary (05 B1)
@@ -87,7 +88,8 @@ def test_backtest_summary_rf(runs):
     s0, s5 = pf.backtest_summary(runs["gmvp"], "gmvp"), pf.backtest_summary(runs["gmvp"], "gmvp", rf=0.05)
     assert s5["gmvp"]["Sharpe"] < s0["gmvp"]["Sharpe"] and s5["gmvp"]["volatility"] == s0["gmvp"]["volatility"]
     m0, m5 = pf.backtest_summary(runs["mn"], "mn"), pf.backtest_summary(runs["mn"], "mn", rf=0.05)
-    assert m5["mn"]["Sharpe"] == m0["mn"]["Sharpe"]          # excess returns: rf is not subtracted again
+    assert m5["mn"]["Sharpe"] < m0["mn"]["Sharpe"]            # minimum-norm is a total return (cash at RF), like GMVP
+    assert m5["factor"]["Sharpe"] == m0["factor"]["Sharpe"]  # the factor is an excess return: rf not subtracted again
 
 
 def test_in_sample_summary_matches_risk_tab(returns, moments):
@@ -134,10 +136,12 @@ def test_tracking_attribution_matches_golden(runs, gold):
     assert t["factor part"].to_dict() == gold["factor_part"]
     assert list(t["stock-specific part"].index) == list(gold["stock_specific_part"])
     assert t["stock-specific part"].to_dict() == gold["stock_specific_part"]
-    assert t["factor part total"] + t["stock-specific total"] == pytest.approx(t["portfolio return"], rel=1e-10)
+    assert t["cash part"] == gold["cash_part"]
+    assert (t["factor part total"] + t["stock-specific total"] + t["cash part"]
+            == pytest.approx(t["portfolio return"], rel=1e-10))
     assert t["gap"] == t["portfolio return"] - t["factor return"]
 
 
 def test_min_norm_backtest_too_few_stocks(returns):
-    with pytest.raises(ValueError, match="K = 5 factors but only M = 4 stocks"):
-        pf.min_norm_backtest(returns.iloc[:, :4], 252, 21, "HML")
+    with pytest.raises(ValueError, match="5 factors but only 4 stocks"):
+        pf.min_norm_backtest(np.log1p(returns.iloc[:, :4]), 252, 21, "HML")

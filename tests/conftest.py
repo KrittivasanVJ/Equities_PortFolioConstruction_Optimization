@@ -68,11 +68,21 @@ def moments(returns):
 
 
 @pytest.fixture(scope="session")
-def factor_data(returns):
-    """FF5 factors, RF and excess returns aligned with the fixture returns (the committed factor files, read only)."""
-    factors_all, rf_all = pf.load_ff_factors("FF5")
-    excess = pf.excess_returns(returns, rf_all)
-    return factors_all.loc[excess.index], rf_all.loc[excess.index], excess
+def log_returns(cache_copy):
+    """Daily log returns of the fixture prices (notebook 04's minimum-norm input), first day dropped."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        lr = pf.load_log_returns(DEFAULT_TICKERS, DEFAULT_START, DEFAULT_END, cache_path=cache_copy)
+    assert caught == [], [str(w.message) for w in caught]
+    return lr
+
+
+@pytest.fixture(scope="session")
+def factor_data(log_returns):
+    """The five FF5 factors, RF and the log returns on their common dates (the committed FF5 file, read only)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")          # dates without factor data are dropped (04's warning)
+        return pf.factor_inputs(log_returns)
 
 
 @pytest.fixture(scope="session")

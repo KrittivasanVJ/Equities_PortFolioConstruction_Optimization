@@ -12,15 +12,18 @@ import re
 # ---------------------------------------------------------------- errors (ValueError)
 ERROR_RULES = [
     ("at least as many stocks",
-     "The minimum-norm portfolio needs at least as many stocks as factors: {detail}. Add stocks, or switch to the "
-     "FF3 model (3 factors)."),
+     "The minimum-norm portfolio needs at least as many stocks as factors: {detail}. Add stocks."),
     ("outside the factor data",
      "The Fama-French factor data covers {detail}. For the minimum-norm portfolio, choose dates inside that range."),
     ("B B' is",
      "The selected stocks' factor loadings are linearly dependent, so the target exposures cannot be met. Remove "
      "duplicate or very similar stocks."),
-    ("Unknown target factor", "The chosen target factor is not part of this factor model."),
-    ("Unknown factor model", "Unknown factor model; choose FF5 or FF3."),
+    ("RF is the risk-free rate, not a factor",
+     "RF is the risk-free rate, not a factor: the target must be one of Mkt-RF, SMB, HML, RMW or CMA."),
+    ("Unknown target factor", "The chosen target factor is not one of the five Fama-French factors."),
+    ("the loadings are not identified",
+     "The factor regressions cannot be estimated on these dates: the factors are linearly dependent over the "
+     "period, so the stocks' loadings are not identified. Choose a longer period."),
     ("is not above the GMVP's",
      "That target return is not reachable: it must be above the minimum-variance portfolio's expected return "
      "({detail}). Choose a higher target."),
@@ -87,8 +90,8 @@ def _fields(fragment, msg):
     shows the library's own message, so no value is ever lost).
     """
     if fragment == "at least as many stocks":
-        m = re.search(r"K = (\d+) factors but only M = (\d+) stocks", msg)
-        return m and {"detail": f"the factor model has {m.group(1)} factors but only {m.group(2)} stocks have data"}
+        m = re.search(r"(\d+) factors but only (\d+) stocks", msg)
+        return m and {"detail": f"there are {m.group(1)} factors but only {m.group(2)} stocks have data"}
     if fragment == "outside the factor data":
         m = re.search(r"factor data \((\S+) to (\S+)\)", msg)
         return m and {"detail": f"{m.group(1)} to {m.group(2)}"}

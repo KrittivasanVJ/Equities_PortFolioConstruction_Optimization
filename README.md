@@ -11,8 +11,29 @@ a Streamlit app where users add or remove tickers, choose the dates and switch b
 | Minimum-norm (factor-mimicking) | min w'w subject to B w = e_k | w = B'(BB')⁻¹ e_k |
 
 Σ and μ are the covariance matrix and mean vector of daily simple returns, 1 is a vector of ones,
-A = 1'Σ⁻¹μ and C = 1'Σ⁻¹1. B holds the Fama-French factor loadings (factors × stocks) and e_k selects the target
-factor. Short selling is allowed everywhere; only the constraints above apply.
+A = 1'Σ⁻¹μ and C = 1'Σ⁻¹1. B holds the Fama-French five-factor loadings (5 factors × M stocks) and e_k selects the
+target factor. Short selling is allowed everywhere; only the constraints above apply.
+
+**The minimum-norm method** (notebook 04, following the conventions confirmed with the professor):
+
+* stock returns are daily **log returns** of adjusted closes, ln(P_t / P_{t−1}); the first day, which has no
+  return, is dropped;
+* each stock's raw log return (not an excess return) is regressed **with an intercept** (`np.linalg.lstsq`) on the
+  **five FF5 factors** Mkt-RF, SMB, HML, RMW and CMA, in decimals (the factor file is in percent and is divided by
+  100);
+* B is the 5 × M matrix of loadings and w = B'(BB')⁻¹e_k; the only constraint is B w = e_k (no budget constraint,
+  no covariance matrix), so at least 5 stocks are needed;
+* the capital not placed in stocks, 1 − Σw, earns the risk-free rate: the portfolio's daily return is
+  w'r + (1 − Σw)·RF.
+
+**RF and the regression** (notebook 04, A9). The lecture's regression uses all six columns of the factor file,
+RF included; here the regressors are the five factors only. The daily file records RF to 0.01%, so RF often keeps
+a single value for long stretches: in the 2021–2025 data it does so in 666 of 1,003 rolling 252-day windows and in
+32 of 48 backtest training windows. Over such a stretch the RF column is a multiple of the intercept column and its
+loadings are not identified; on 2023–2025, for example, the regression with RF included is rank-deficient, while
+the five-factor regression is identified. RF is still read from the file and used for the cash remainder; it is
+not subtracted from the stock returns. `estimate_loadings` checks the rank of the regressors and reports linearly
+dependent ones, and RF cannot be chosen as the target factor.
 
 ![Weights tab of the minimum-norm portfolio](docs/screenshots/minimum_norm_weights.png)
 
@@ -35,8 +56,8 @@ factor. Short selling is allowed everywhere; only the constraints above apply.
 |---|---|---|
 | Data: tickers and dates chosen by the user, adjusted closes, daily returns | `01_data` | sidebar (tickers, dates), banner and **Data** tab |
 | Global minimum-variance portfolio | `02_gmvp` | portfolio **GMVP**: **Weights**, **Risk and return**, **Charts** (risk contributions, volatility comparison) |
-| Mean-variance portfolio (risk aversion λ) | `03_mean_variance` | portfolio **Mean-variance**: λ slider, or a target return or target risk; frontier and weights against λ |
-| Minimum-norm factor-mimicking portfolio | `04_minimum_norm` | portfolio **Minimum-norm**: FF5 or FF3, target factor, intercept; weightage table with cash, loadings, exposures |
+| Mean-variance portfolio (risk aversion λ) | `03_mean_variance` | portfolio **Mean-variance**: λ slider (log scale) and the risk-free rate for the Sharpe ratio; frontier and weights against λ |
+| Minimum-norm factor-mimicking portfolio | `04_minimum_norm` | portfolio **Minimum-norm**: mimics HML with the five FF5 factors; weightage table with cash, loadings, exposures |
 | Out-of-sample check of the three methods (extension) | `05_backtest` | **Backtest** tab: rolling backtest of the chosen portfolio against its benchmark |
 
 Every notebook explains the mathematics in Markdown before the code, validates each method with `assert` statements
@@ -105,11 +126,17 @@ The app opens with the eight default tickers (AAPL, MSFT, JPM, XOM, JNJ, PG, KO,
 2025-12-31. Tickers and dates are applied with **Compute**; the portfolio and its settings apply immediately. The
 **Backtest** tab runs only when you press **Run backtest**.
 
+The sidebar keeps the settings of a demo: for **Mean-variance**, the risk aversion λ (a log-scale slider, default 5)
+and the risk-free rate used for the Sharpe ratio; for **Minimum-norm**, the target factor is fixed to HML (value),
+shown as a label. The library also finds λ for a target return or a target volatility
+(`lambda_for_target_return`, `lambda_for_target_vol`) and builds a mimicking portfolio for any of the five factors;
+these are tested but not offered in the sidebar.
+
 ## Data
 
 * **Prices**: adjusted closing prices from Yahoo Finance via the `yfinance` package (split- and dividend-adjusted);
-  daily simple returns. Everything is computed on daily data and annualised only for display (mean × 252,
-  volatility × √252).
+  daily simple returns for GMVP and mean-variance, daily log returns for the minimum-norm portfolio. Everything is
+  computed on daily data and annualised only for display (mean × 252, volatility × √252).
 * **Caches** (both ignored by git):
   * `data/prices.csv`: the notebooks' cache;
   * `data/app_prices.csv`: the app's own cache, so the app never changes the notebooks' data. On first use it is
@@ -117,13 +144,11 @@ The app opens with the eight default tickers (AAPL, MSFT, JPM, XOM, JNJ, PG, KO,
 * **Seed file** `data/seed_prices.csv`: adjusted closes of the eight default tickers from 2021-01-04 to 2025-12-31,
   committed so that a fresh clone (or a deployed copy) shows the defaults without any download. It is identical to
   the test fixture `tests/fixtures/prices_default.csv` (a test checks this).
-* **Fama-French factors**: `data/F-F_Research_Data_Factors_daily.csv` (3 factors) and
-  `data/F-F_Research_Data_5_Factors_2x3_daily.csv` (5 factors), daily, in percent (converted to decimals when
-  loaded), both ending 2026-08-31. They come from the
-  [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html) and
-  were provided for the course. The 3-factor file states "This file was created by using the 202608 CRSP database"
-  and "Copyright 2026 Eugene F. Fama and Kenneth R. French"; the 5-factor file was provided without its header
-  lines. The files are never edited, and the two models are never mixed.
+* **Fama-French factors**: `data/F-F_Research_Data_5_Factors_2x3_daily.csv`, the five factors and RF, daily, in
+  percent (converted to decimals when loaded), ending 2026-08-31. It comes from the
+  [Kenneth R. French Data Library](https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html)
+  (© Eugene F. Fama and Kenneth R. French) and was provided for the course without its header lines. The file is
+  never edited.
 
 ## Main findings
 
@@ -142,12 +167,13 @@ days, 48 rebalances, test period 2022-01-04 to 2025-12-31, no costs).
   **60.5%** volatility, with a maximum drawdown of −74.2%, an average gross exposure of 6.75 and an average turnover
   of 3.39 per rebalance: the expected returns estimated from one year of data did not persist, and the leverage
   amplified the error.
-* **Minimum-norm (HML, FF5).** In-sample the portfolio has exactly the target exposures (1 to HML, 0 to the other
-  factors), a tracking error of **19.62%** and a correlation of 0.608 with HML; its weighted intercept is −18.79% a
-  year, mostly from the NVDA short. Out-of-sample the tracking error rose to **25.28%** and the correlation fell to
-  0.453; the portfolio's excess return was −16.83% a year against +3.83% for HML, a gap of −20.66 points. Most of
-  the gap (−16.18% a year, 78% of it) is stock-specific; the factor part of the return was −0.64% a year instead of
-  the factor's +3.83%.
+* **Minimum-norm (HML, five factors, log returns).** In-sample the portfolio has exactly the target exposures (1 to
+  HML, 0 to the other factors) with 27.8% of capital left in cash, a tracking error of **19.33%** and a correlation
+  of 0.613 with HML; its weighted intercept is −13.13% a year, mostly from the NVDA short (−16.43%). Out-of-sample
+  the tracking error rose to **27.09%** and the correlation fell to 0.427; the portfolio's total return (positions
+  plus the cash remainder at RF) was −15.43% a year against +3.83% for HML, a gap of −19.26 points. Most of the gap
+  is stock-specific (−15.86% a year, 82% of it); the factor part of the return was −1.20% a year instead of the
+  factor's +3.83%, and the cash remainder added +1.63%.
 
 In short: the GMVP's risk reduction is robust out of sample; the mean-variance and minimum-norm portfolios are
 optimal for the sample they are estimated on, but sensitive to estimation error once held out of sample.
@@ -181,6 +207,8 @@ the notebooks explain each one in detail.
   inherit this directly, and minimum-norm weights depend on the estimated loadings.
 * **Data.** Adjusted prices are re-based when dividends and splits occur, so share counts for past dates are
   approximate; the factor data ends 2026-08-31, so the minimum-norm portfolio needs dates up to then.
+* **Log returns in the minimum-norm portfolio.** The portfolio return w'r adds up weighted log returns, which
+  approximates the return of the positions (log returns do not add across stocks exactly), as in notebook 04.
 
 ## Team workflow
 
@@ -211,7 +239,7 @@ volatility.
 ![Mean-variance backtest](docs/screenshots/mean_variance_backtest.png)
 
 **Minimum-norm**: weightage table with cash; loadings, exposures and growth of 1 against the factor; backtest with
-tracking and the split of the return gap.
+tracking and the split of the return gap (factor part, stock-specific part and cash remainder).
 
 ![Minimum-norm charts](docs/screenshots/minimum_norm_charts.png)
 ![Minimum-norm backtest](docs/screenshots/minimum_norm_backtest.png)

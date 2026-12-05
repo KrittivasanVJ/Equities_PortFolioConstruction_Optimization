@@ -108,8 +108,10 @@ def _warn_msgs(fn, expect_error=False):
 
 def _error_triggers(cache_copy, moments, factor_data, tmp_path):
     mu, Sigma = moments
-    F = factor_data[0]
-    F_full = pf.load_ff_factors("FF5")[0]                       # the whole factor file, not just the sample dates
+    F, L = factor_data[0], factor_data[2]
+    F_full = pf.load_ff5()                                      # the whole factor file, not just the sample dates
+    F_const = F.copy()
+    F_const["HML"] = 0.001                                      # constant: collinear with the intercept
     B5x4 = pd.DataFrame(np.arange(1.0, 21.0).reshape(5, 4), index=F.columns, columns=list("ABCD"))
     B_dep = pd.DataFrame([[1.0, 2.0, 3.0], [2.0, 4.0, 6.0]], index=["Mkt-RF", "HML"], columns=list("ABC"))
     B_ok = pd.DataFrame([[1.0, 0.0, 0.5], [0.0, 1.0, 0.5]], index=["Mkt-RF", "HML"], columns=list("ABC"))
@@ -126,6 +128,7 @@ def _error_triggers(cache_copy, moments, factor_data, tmp_path):
     wide_days, wide_tickers = len(wide) - 1, wide.shape[1]
     assert short_days < minimum and minimum <= wide_days <= wide_tickers        # each case is the one it claims
     expected = {
+        "at least as many stocks": ["5 factors but only 4 stocks"],
         "trading days of returns remain": [f"you have {short_days} trading days", f"at least {minimum} are needed"],
         "is not greater than the number of tickers": [f"you have {wide_days} trading days of returns for "
                                                       f"{wide_tickers} tickers"],
@@ -135,8 +138,9 @@ def _error_triggers(cache_copy, moments, factor_data, tmp_path):
         "outside the factor data": lambda: pf.check_factor_coverage(
             "2021-01-01", (F_full.index[-1] + pd.Timedelta(days=30)).date(), F_full),
         "B B' is": lambda: pf.minimum_norm_weights(B_dep, "HML"),
+        "RF is the risk-free rate, not a factor": lambda: pf.minimum_norm_weights(B_ok, "RF"),
         "Unknown target factor": lambda: pf.minimum_norm_weights(B_ok, "RMW"),
-        "Unknown factor model": lambda: pf.load_ff_factors("FF4"),
+        "the loadings are not identified": lambda: pf.estimate_loadings(L, F_const),
         "is not above the GMVP's": lambda: pf.lambda_for_target_return(mu, Sigma, -1.0),
         "is below the GMVP's": lambda: pf.lambda_for_target_vol(mu, Sigma, 0.001),
         "lam must be": lambda: pf.mean_variance_weights(mu, Sigma, -1.0),
@@ -158,7 +162,8 @@ def _error_triggers(cache_copy, moments, factor_data, tmp_path):
 
 
 def _warning_triggers(cache_copy, returns, factor_data, tmp_path):
-    rf = factor_data[1]
+    L = factor_data[2]
+    X = pf.load_ff5()
     cache = pd.read_csv(cache_copy, index_col=0, parse_dates=True)
     late = cache.copy()
     late.iloc[0, late.columns.get_loc("MSFT")] = np.nan     # MSFT starts one day later (still covers the period)
@@ -173,7 +178,7 @@ def _warning_triggers(cache_copy, returns, factor_data, tmp_path):
                                                   cache_path=cache_copy), True),
         "have shorter price history": (lambda: pf.load_returns(["AAPL", "MSFT"], DEFAULT_START, DEFAULT_END,
                                                                cache_path=late_path), False),
-        "stock-return dates have no factor data": (lambda: pf.excess_returns(returns, rf.drop(rf.index[:3])), False),
+        "stock-return dates have no factor data": (lambda: pf.align_with_factors(L, X.drop(L.index[:3])), False),
         "ill-conditioned": (lambda: pf.gmvp_weights(np.diag([1.0, 1e-11])), False),
         "round to 0 whole shares": (lambda: pf.allocate_shares(pd.Series([0.999, 0.001], index=["AAPL", "MSFT"]),
                                                                pd.Series([200.0, 400.0], index=["AAPL", "MSFT"]),
@@ -230,7 +235,7 @@ def test_every_warning_fragment_triggered(cache_copy, returns, factor_data, tmp_
 def test_error_details_are_specific(factor_data):
     B5x4 = pd.DataFrame(np.ones((5, 4)), index=factor_data[0].columns, columns=list("ABCD"))
     out = messages.explain_error(_raise_msg(lambda: pf.minimum_norm_weights(B5x4, "HML")))
-    assert "5 factors but only 4 stocks" in out and "FF3" in out
+    assert "5 factors but only 4 stocks" in out and "Add stocks" in out and "FF3" not in out
     assert messages.explain_error("something new") == "something new"   # unknown messages pass through
 
 
@@ -254,24 +259,28 @@ def test_portfolio_returns(returns):
     np.testing.assert_allclose(rp.to_numpy(), returns.mean(axis=1).to_numpy(), rtol=0, atol=1e-15)
 
 
-def test_factor_inputs_matches_notebook_alignment(returns, factor_data):
-    F, rf, excess = pf.factor_inputs(returns, "FF5")
-    pd.testing.assert_frame_equal(F, factor_data[0])
-    pd.testing.assert_series_equal(rf, factor_data[1])
-    pd.testing.assert_frame_equal(excess, factor_data[2])
+def test_factor_inputs_matches_notebook_alignment(log_returns, factor_data):
+    """04, step 1f: the log returns and the factor file joined on their common dates (inner join)."""
+    F, rf, L = pf.factor_inputs(log_returns)
+    X = pf.load_ff5()
+    common = log_returns.index.intersection(X.index)
+    pd.testing.assert_frame_equal(F, X.loc[common, ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]], check_freq=False)
+    pd.testing.assert_series_equal(rf, X.loc[common, "RF"], check_freq=False)
+    pd.testing.assert_frame_equal(L, log_returns.loc[common], check_freq=False)
+    pd.testing.assert_frame_equal(F, factor_data[0]); pd.testing.assert_frame_equal(L, factor_data[2])
 
 
 def test_min_norm_tracking_and_exposures_match_golden(factor_data, golden):
     g = golden["min_norm"]
-    F, rf, excess = factor_data
-    B, *_ = pf.estimate_loadings(excess, F, g["add_intercept"])
+    F, rf, L = factor_data
+    B, *_ = pf.estimate_loadings(L, F)
     w = pf.minimum_norm_weights(B, g["target"])
     np.testing.assert_array_equal(w, g["weights_target"])
     achieved = pf.achieved_exposures(B, w)
     assert list(achieved.index) == g["factors"]
     np.testing.assert_allclose(achieved.to_numpy(), pf.unit_vector(len(B), g["factors"].index(g["target"])),
                                atol=1e-12)
-    t = pf.tracking_stats(pf.portfolio_returns(excess, w), F[g["target"]])
+    t = pf.tracking_stats(pf.portfolio_returns(L, w), F[g["target"]])
     assert t["tracking error"] == pytest.approx(g["tracking_error_in_sample"], rel=1e-12)
     assert t["correlation"] == pytest.approx(g["tracking_corr_in_sample"], rel=1e-12)
 
@@ -319,6 +328,16 @@ def _library_returns():
         return pf.load_returns(DEFAULT_TICKERS, DEFAULT_START, DEFAULT_END, cache_path=SEED)
 
 
+def _library_min_norm(columns):
+    """Notebook 04 on the seed prices: log returns, the five factors with an intercept, RF only for the cash."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        L0 = pf.load_log_returns(DEFAULT_TICKERS, DEFAULT_START, DEFAULT_END, cache_path=SEED)[list(columns)]
+        F, rf, L = pf.factor_inputs(L0)
+    B, alpha, *_ = pf.estimate_loadings(L, F)
+    return F, rf, L, B, alpha
+
+
 @pytest.mark.parametrize("choice", inputs.PORTFOLIOS)
 def test_app_defaults_compute(app, choice):
     app.radio(key="portfolio").set_value(choice).run()
@@ -331,8 +350,7 @@ def test_app_weights_equal_library(app):
     r = _library_returns()
     mu, Sigma = pf.estimate_moments(r)
     expected = {"GMVP": pf.gmvp_weights(Sigma), "Mean-variance": pf.mean_variance_weights(mu, Sigma, 5)}
-    F, rf, excess = pf.factor_inputs(r, "FF5")
-    B, *_ = pf.estimate_loadings(excess, F, True)
+    B = _library_min_norm(r.columns)[3]
     expected["Minimum-norm"] = pf.minimum_norm_weights(B, "HML")
     for choice, w in expected.items():
         app.radio(key="portfolio").set_value(choice).run()
@@ -361,7 +379,7 @@ def test_app_min_norm_too_few_stocks(app):
 
 
 def test_app_end_after_factor_data(app):
-    last_factor_day = pf.load_ff_factors("FF5")[0].index[-1].date()
+    last_factor_day = pf.load_ff5().index[-1].date()
     end = min(date.today(), date(last_factor_day.year + 1, 1, 1))
     if end <= last_factor_day:
         pytest.skip("today is not after the last factor date")
@@ -383,13 +401,42 @@ def test_app_too_short_period_shows_day_counts(app):
                in e.value for e in app.error), [e.value for e in app.error]
 
 
-def test_app_target_return_is_achieved(app):
-    app.radio(key="portfolio").set_value("Mean-variance").run()
-    app.radio(key="mv_mode").set_value("Target return").run()
-    app.number_input(key="target_return").set_value(25.0).run()
+REMOVED_WIDGETS = ["mv_mode", "target_return", "target_vol", "ff_model", "target_factor", "intercept"]
+
+
+def _widget_keys(at):
+    return {getattr(e, "key", None) for e in _walk(at.sidebar)} - {None}
+
+
+@pytest.mark.parametrize("choice", inputs.PORTFOLIOS)
+def test_app_removed_widgets_are_absent(app, choice):
+    """Demo simplifications: no "Choose by" / target return / target risk, no factor model, target or intercept."""
+    app.radio(key="portfolio").set_value(choice).run()
     _no_errors(app)
-    stats = app.tabs[1].dataframe[0].value
-    assert stats.iloc[0]["Expected return"] == pytest.approx(0.25, rel=1e-10)
+    keys = _widget_keys(app)
+    assert not keys & set(REMOVED_WIDGETS), keys & set(REMOVED_WIDGETS)
+    labels = [getattr(e, "label", "") or "" for e in _walk(app.sidebar)]
+    assert not any(x in lab for lab in labels for x in ("Choose by", "Target return", "Target risk", "Factor model",
+                                                         "Intercept", "FF3"))
+    assert not hasattr(inputs, "MV_MODES")
+    if choice == "Mean-variance":                       # only lambda (log-scale slider, default 5) and rf remain
+        assert {"lam", "rf"} <= keys
+        assert app.select_slider(key="lam").value == 5
+        assert app.select_slider(key="lam").options == [str(x) for x in inputs.LAMBDA_STEPS]
+    else:
+        assert "lam" not in keys and "rf" not in keys
+
+
+def test_app_min_norm_target_is_hml(app):
+    assert inputs.MN_TARGET == "HML"
+    app.radio(key="portfolio").set_value("Minimum-norm").run()
+    _no_errors(app)
+    assert not app.sidebar.selectbox                                    # no target dropdown
+    assert any(m.value == "Target factor: **HML** (value)" for m in app.sidebar.markdown), \
+        [m.value for m in app.sidebar.markdown]
+    r = _library_returns()
+    B = _library_min_norm(r.columns)[3]
+    np.testing.assert_array_equal(_shown_weights(app).loc[r.columns].to_numpy(), pf.minimum_norm_weights(B, "HML"))
 
 
 # ======================================================================== phase 3: Charts and Data tabs, note, download
@@ -532,8 +579,7 @@ def test_app_min_norm_charts(app):
     app.radio(key="portfolio").set_value("Minimum-norm").run()
     _no_errors(app)
     r = _library_returns()
-    F, rf, excess = pf.factor_inputs(r, "FF5")
-    B, alpha, *_ = pf.estimate_loadings(excess, F, True)
+    F, rf, L, B, alpha = _library_min_norm(r.columns)
     w = pf.minimum_norm_weights(B, "HML")
     heat, expo, growth = _charts(_tab(app, "Charts"))
     b = pd.concat(_chart_frames(heat)).pivot(index="factor", columns="stock", values="loading")
@@ -543,10 +589,12 @@ def test_app_min_norm_charts(app):
     np.testing.assert_array_equal(ach.loc[B.index].to_numpy(), pf.achieved_exposures(B, w).to_numpy())
     g = pd.concat(_chart_frames(growth))
     last = g.groupby("series", sort=False)["value of 1"].last()
-    d = pf.intercept_decomposition(excess, w, alpha)
+    d = pf.intercept_decomposition(L, w, alpha)
     assert last["HML factor"] == pytest.approx(pf.growth_path(F["HML"])[-1], rel=1e-12)
+    assert last["mimicking portfolio (stock positions)"] == pytest.approx(
+        np.exp(d["portfolio"].sum()), rel=1e-12)                        # log returns: exp of their sum
     assert last["portfolio minus its weighted intercept"] == pytest.approx(
-        pf.growth_path(d["portfolio minus intercept"])[-1], rel=1e-12)
+        pf.log_growth(d["portfolio minus intercept"])[-1], rel=1e-12)
     table = _tab(app, "Charts").dataframe[0].value
     contrib = table.set_index("stock")["w_i x alpha_i (annualised)"]
     assert contrib.index[-1] == "Total: portfolio intercept w'alpha"
@@ -578,8 +626,9 @@ def test_app_data_tab(app):
     assert len(corr) == len(DEFAULT_TICKERS) ** 2
     app.radio(key="portfolio").set_value("Minimum-norm").run()
     texts = " ".join(m.value for m in _tab(app, "Data").markdown)
-    assert "F-F_Research_Data_5_Factors_2x3_daily.csv" in texts
-    assert str(pf.load_ff_factors("FF5")[0].index[-1].date()) in texts
+    assert "F-F_Research_Data_5_Factors_2x3_daily.csv" in texts and pf.FF5_FILE in texts
+    assert str(pf.load_ff5().index[-1].date()) in texts
+    assert "FF3" not in texts and "Research_Data_Factors_daily" not in texts
 
 
 def test_app_short_window_note(app):
@@ -625,8 +674,7 @@ def test_results_csv_gmvp():
 
 def test_results_csv_min_norm_has_cash_line():
     r = _library_returns()
-    F, rf, excess = pf.factor_inputs(r, "FF5")
-    B, *_ = pf.estimate_loadings(excess, F, True)
+    B = _library_min_norm(r.columns)[3]
     w = pd.Series(pf.minimum_norm_weights(B, "HML"), index=r.columns)
     table = pf.weightage_table(w.to_numpy(), list(r.columns))
     positions, cash = _allocation(w)

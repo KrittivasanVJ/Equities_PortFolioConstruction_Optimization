@@ -131,10 +131,10 @@ def test_lambda_grid():
 # ======================================================================== intercept decomposition (04 A7)
 def test_intercept_decomposition_matches_golden(factor_data, golden):
     g = golden["min_norm"]
-    F, rf, excess = factor_data
-    B, alpha, r2, E = pf.estimate_loadings(excess, F, g["add_intercept"])
+    F, rf, L = factor_data
+    B, alpha, r2, E = pf.estimate_loadings(L, F)
     w = pf.minimum_norm_weights(B, g["target"])
-    d = pf.intercept_decomposition(excess, w, alpha)
+    d = pf.intercept_decomposition(L, w, alpha, rf=rf)
     assert d["intercept (annualised)"] == pytest.approx(g["intercept_annual"], rel=1e-14)
     assert list(d["contributions (annualised)"].index) == list(g["intercept_contributions"])
     np.testing.assert_allclose(d["contributions (annualised)"].to_numpy(), list(g["intercept_contributions"].values()),
@@ -142,5 +142,8 @@ def test_intercept_decomposition_matches_golden(factor_data, golden):
     assert d["contributions (annualised)"].sum() == pytest.approx(d["intercept (annualised)"], rel=1e-12)
     finals = {"portfolio": d["portfolio"], "factor": F[g["target"]],
               "portfolio minus intercept": d["portfolio minus intercept"]}
-    for name, series in finals.items():                        # growth of 1, with the library's growth_path
-        assert pf.growth_path(series)[-1] == pytest.approx(g["growth_final"][name], rel=1e-12), name
+    for name, series in finals.items():      # growth of 1: exp(cumulative sum) of log returns; the factor compounds
+        grow = pf.growth_path if name == "factor" else pf.log_growth
+        assert grow(series)[-1] == pytest.approx(g["growth_final"][name], rel=1e-12), name
+    total = d["portfolio"] + (1 - w.sum()) * rf                   # the cash remainder earns RF
+    np.testing.assert_allclose(d["total"].to_numpy(), total.to_numpy(), rtol=0, atol=1e-15)

@@ -19,7 +19,7 @@ from views import money
 DEFAULT_TICKERS = ["AAPL", "MSFT", "JPM", "XOM", "JNJ", "PG", "KO", "NVDA"]
 DEFAULT_START, DEFAULT_END = date(2021, 1, 1), date(2025, 12, 31)
 PORTFOLIOS = ["GMVP", "Mean-variance", "Minimum-norm"]
-MV_MODES = ["Risk aversion (lambda)", "Target return", "Target risk"]
+MN_TARGET = "HML"            # the minimum-norm target factor (fixed in this demo; the library accepts any of the five)
 LAMBDA_STEPS = [0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750,
                 1000, 2000, 5000, 10000]                       # log-like 1-2-5 grid, default 5
 ENV_CACHE = "PORTFOLIO_APP_CACHE"
@@ -77,11 +77,11 @@ def validate_request(request, today=None):
     return problems
 
 
-def sidebar(factor_names):
+def sidebar():
     """Draw the sidebar; returns the data request and the current settings.
 
-    Args:
-        factor_names: function model -> list of factor names (used for the minimum-norm target choice).
+    Demo simplifications: the mean-variance portfolio is chosen by its risk aversion lambda only, and the
+    minimum-norm portfolio mimics MN_TARGET (shown read-only); the factor model is always FF5 with an intercept.
     """
     _init_state()
     sb = st.sidebar
@@ -97,24 +97,13 @@ def sidebar(factor_names):
     choice = sb.radio("Portfolio", PORTFOLIOS, key="portfolio", horizontal=False)
     settings = {"portfolio": choice}
     if choice == "Mean-variance":
-        settings["mode"] = sb.radio("Choose by", MV_MODES, key="mv_mode")
-        if settings["mode"] == MV_MODES[0]:
-            settings["lam"] = sb.select_slider("Risk aversion lambda (log scale)", options=LAMBDA_STEPS, value=5,
-                                               key="lam")
-        elif settings["mode"] == MV_MODES[1]:
-            settings["target_return"] = sb.number_input("Target return (% a year)", value=25.0, step=1.0,
-                                                        key="target_return") / 100
-        else:
-            settings["target_vol"] = sb.number_input("Target risk (volatility, % a year)", value=20.0, step=1.0,
-                                                     min_value=0.1, key="target_vol") / 100
+        settings["lam"] = sb.select_slider("Risk aversion lambda (log scale)", options=LAMBDA_STEPS, value=5,
+                                           key="lam")
         settings["rf"] = sb.number_input("Risk-free rate (% a year, for the Sharpe ratio)", value=0.0, step=0.25,
                                          key="rf") / 100
     elif choice == "Minimum-norm":
-        settings["model"] = sb.radio("Factor model", ["FF5", "FF3"], key="ff_model", horizontal=True)
-        names = factor_names(settings["model"])
-        settings["target"] = sb.selectbox("Target factor", names, index=names.index("HML") if "HML" in names else 0,
-                                          key="target_factor")
-        settings["intercept"] = sb.checkbox("Intercept in the factor regressions", value=True, key="intercept")
+        settings["target"] = MN_TARGET
+        sb.markdown(f"Target factor: **{MN_TARGET}** (value)")
 
     sb.header("Allocation")
     settings["capital"] = sb.number_input("Capital", value=100_000.0, min_value=1.0, step=10_000.0, key="capital")

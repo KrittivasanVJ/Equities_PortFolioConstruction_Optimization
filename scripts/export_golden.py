@@ -124,8 +124,9 @@ def main():
     n = out["04_minimum_norm"]
     wt = n["weightage"]
     min_norm = {"source": "notebooks/04_minimum_norm.ipynb (executed up to Part C on the fixture)",
-                "names": n["names"], "factors": n["fnames"], "model": n["FACTOR_MODEL"], "target": n["TARGET_FACTOR"],
-                "add_intercept": n["ADD_INTERCEPT"], "B": [arr(row) for row in n["Bm"]], "alpha": arr(n["alpha"]),
+                # notebook 04's method: raw log returns on the five FF5 factors with an intercept (RF not a regressor)
+                "names": n["names"], "factors": n["fnames"], "target": n["TARGET_FACTOR"],
+                "B": [arr(row) for row in n["Bm"]], "alpha": arr(n["alpha"]),
                 "r2": arr(n["r2"]), "weights_by_factor": {f: arr(n["W_all"][f]) for f in n["fnames"]},
                 "weights_target": arr(n["w_mn"]), "cash": float(n["cash"]), "capital": n["CAPITAL"],
                 # 04 A7: in-sample tracking of the target factor (te is the daily std; annualised as in the notebook)
@@ -134,9 +135,10 @@ def main():
                 # phase 3: 04 A7's intercept decomposition and the final values of its growth-of-1 lines
                 "intercept_annual": float(n["alpha_p"]) * 252,
                 "intercept_contributions": {k: float(v) for k, v in n["contrib"].items()},
-                "growth_final": {"portfolio": float((1 + n["rp"]).cumprod().iloc[-1]),
+                # 04 A7's growth lines: exp(cumsum) for the portfolio's weighted log returns, (1+f) for the factor
+                "growth_final": {"portfolio": float(np.exp(n["rp"].cumsum()).iloc[-1]),
                                  "factor": float((1 + n["fk"]).cumprod().iloc[-1]),
-                                 "portfolio minus intercept": float((1 + n["rp"] - n["alpha_p"]).cumprod().iloc[-1])},
+                                 "portfolio minus intercept": float(np.exp((n["rp"] - n["alpha_p"]).cumsum()).iloc[-1])},
                 "weightage": {"index": list(wt.index), "weight": arr(wt.iloc[:, 0]), "dollars": arr(wt.iloc[:, 1]),
                               "position": list(wt["position"]), "dollars_column": wt.columns[1]}}
 
@@ -144,7 +146,7 @@ def main():
     res = b["res_tab"]
     backtest = {"source": "notebooks/05_backtest.ipynb (executed up to Part C on the fixture)",
                 "settings": {k: b[k] for k in ["TICKERS", "START", "END", "TRAIN_DAYS", "HOLD_DAYS", "LAM",
-                                                "FACTOR_MODEL", "TARGET_FACTOR", "ADD_INTERCEPT", "COST_BPS"]},
+                                                "TARGET_FACTOR", "COST_BPS"]},
                 "n_rebalances": len(b["recs"]), "first_test_day": str(b["net"].index[0].date()),
                 "summary": {row: {c: (res.loc[row, c] if isinstance(res.loc[row, c], str) else float(res.loc[row, c]))
                                   for c in res.columns} for row in res.index},
@@ -157,6 +159,7 @@ def main():
                 "tracking_error_in_sample": float(b["te_in"]), "tracking_corr_in_sample": float(b["corr_in"]),
                 "realised_exposures": {f: float(v) for f, v in b["expo_tab"]["realised (out-of-sample)"].items()},
                 "return_portfolio": float(b["ann_p"]), "return_factor": float(b["ann_f"]),
+                "cash_part": float(b["cash_ann"]),
                 "factor_part": {f: float(v) for f, v in b["by_factor"].items()},
                 "stock_specific_part": {k: float(v) for k, v in b["by_stock"].items()},
                 "final_value_of_1": {k: float(v) for k, v in b["fin"].items()}}

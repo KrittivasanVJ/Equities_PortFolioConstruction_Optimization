@@ -88,9 +88,9 @@ def test_mean_variance_golden(golden, moments):
 # ============================================================ golden values: minimum-norm (notebook 04)
 def test_minimum_norm_golden(golden, factor_data):
     g = golden["min_norm"]
-    F, rf, excess = factor_data
-    assert list(F.columns) == g["factors"]
-    B, alpha, r2, E = pf.estimate_loadings(excess, F, g["add_intercept"])
+    F, rf, L = factor_data
+    assert list(F.columns) == g["factors"] and "RF" not in F.columns
+    B, alpha, r2, E = pf.estimate_loadings(L, F)
     close(B.to_numpy().ravel(), np.ravel(g["B"])); close(alpha, g["alpha"]); close(r2, g["r2"])
     for factor, expected in g["weights_by_factor"].items():
         close(pf.minimum_norm_weights(B, factor), expected)
@@ -107,10 +107,10 @@ def test_minimum_norm_golden(golden, factor_data):
 def test_backtest_golden(golden, returns, factor_data):
     g = golden["backtest"]
     s = g["settings"]
-    F, rf, excess = factor_data
-    r = returns.loc[excess.index]
-    bt = pf.rolling_backtest(r, excess, F, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["LAM"], s["TARGET_FACTOR"],
-                             s["ADD_INTERCEPT"], s["COST_BPS"])
+    F, rf, L = factor_data
+    r = returns.loc[L.index]
+    bt = pf.rolling_backtest(r, L, F, rf, s["TRAIN_DAYS"], s["HOLD_DAYS"], s["LAM"], s["TARGET_FACTOR"],
+                             s["COST_BPS"])
     assert len(bt["records"]) == g["n_rebalances"] and str(bt["net"].index[0].date()) == g["first_test_day"]
     net, off = bt["net"], bt["records"][0]["s"]
     labels = {"GMVP": "gmvp", f"Mean-variance (lambda = {s['LAM']:g})": "mv", "Equal weight": "ew",
@@ -119,7 +119,7 @@ def test_backtest_golden(golden, returns, factor_data):
     for label, key in labels.items():
         exp = g["summary"][label]
         st = pf.perf_stats(net[key])
-        stx = st if key in ("mn", "factor") else pf.perf_stats(net[key], rf.iloc[off:])
+        stx = st if key == "factor" else pf.perf_stats(net[key], rf.iloc[off:])      # mn: total return, like GMVP
         close(st["ann. return (arith.)"], exp["ann. return (arith.)"])
         assert exp["geometric return"] == ("ruined" if st["ruined"] else f"{st['geometric return']:+.2%}")
         close(st["volatility"], exp["volatility"]); close(st["Sharpe"], exp["Sharpe (RF = 0)"])
@@ -226,40 +226,45 @@ def test_target_and_tangency_errors(moments):
 
 # ============================================================ bad input: factors and minimum-norm (04 B2h)
 def test_minimum_norm_and_factor_errors(factor_data):
-    F, rf, excess = factor_data
-    B, *_ = pf.estimate_loadings(excess, F, True)
+    F, rf, L = factor_data
+    B, *_ = pf.estimate_loadings(L, F)
     K = len(B)
-    raises("at least as many stocks", pf.minimum_norm_weights, B.iloc[:, :K - 1], "HML")
+    raises("5 factors but only 4 stocks", pf.minimum_norm_weights, B.iloc[:, :K - 1], "HML")
+    raises("RF is the risk-free rate, not a factor", pf.minimum_norm_weights, B, "RF")
     raises("Unknown target factor", pf.minimum_norm_weights, B, "XYZ")
     B_nan = B.copy(); B_nan.iloc[0, 0] = np.nan
     raises("non-finite", pf.minimum_norm_weights, B_nan, "HML")
     B_dep = pd.concat([B, B.iloc[[0]].rename(index={B.index[0]: "copy"})])
     raises("numerically singular", pf.minimum_norm_weights, B_dep, "HML")
-    raises("Unknown factor model", pf.load_ff_factors, "FF4")
-    factors_all, _ = pf.load_ff_factors("FF5")
+    factors_all = pf.load_ff5()
     raises("outside the factor data", pf.check_factor_coverage, "2021-01-01", "2026-12-31", factors_all)
     raises("outside the factor data", pf.check_factor_coverage, "1900-01-01", "2021-12-31", factors_all)
-    raises("must have exactly the same dates", pf.estimate_loadings, excess.iloc[1:], F, True)
+    raises("must have exactly the same dates", pf.estimate_loadings, L.iloc[1:], F)
+    F_const = F.copy(); F_const["HML"] = 0.001                       # a constant regressor: collinear with the intercept
+    raises("the loadings are not identified", pf.estimate_loadings, L, F_const)
 
 
 def test_factor_files_parse():
-    f5, rf5 = pf.load_ff_factors("FF5")
-    f3, rf3 = pf.load_ff_factors("FF3")
-    assert list(f5.columns) == ["Mkt-RF", "SMB", "HML", "RMW", "CMA"] and list(f3.columns) == ["Mkt-RF", "SMB", "HML"]
-    assert f5.index[-1] == f3.index[-1] == pd.Timestamp("2026-08-31")
-    assert not f5.isna().any().any() and not f3.isna().any().any() and f5.abs().to_numpy().max() < 1
+    X = pf.load_ff5()
+    assert list(X.columns) == ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "RF"] == list(pf.FF5_COLUMNS)
+    assert list(pf.FACTOR_NAMES) == ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+    assert X.index[-1] == pd.Timestamp("2026-08-31")
+    assert not X.isna().any().any() and X.abs().to_numpy().max() < 1                     # decimals, not percent
 
 
 # ============================================================ bad input: backtest (05 B2h)
 def test_backtest_guards(returns, factor_data):
-    F, rf, excess = factor_data
-    r = returns.loc[excess.index]
-    raises("below MIN_TRADING_DAYS", pf.rolling_backtest, r, excess, F, 30, 21, 5.0, "HML")
-    raises("No test days", pf.rolling_backtest, r, excess, F, len(r), 21, 5.0, "HML")
-    raises("Training window has 40 days", pf.window_weights, r.iloc[:40], excess.iloc[:40], F.iloc[:40], 5.0, "HML")
+    F, rf, L = factor_data
+    r = returns.loc[L.index]
+    raises("below MIN_TRADING_DAYS", pf.rolling_backtest, r, L, F, rf, 30, 21, 5.0, "HML")
+    raises("No test days", pf.rolling_backtest, r, L, F, rf, len(r), 21, 5.0, "HML")
+    raises("Training window has 40 days", pf.window_weights, r.iloc[:40], L.iloc[:40], F.iloc[:40], 5.0, "HML")
     few = list(r.columns[:4])
-    raises("at least as many stocks", pf.rolling_backtest, r[few], excess[few], F, 252, 21, 5.0, "HML",
+    raises("5 factors but only 4 stocks", pf.rolling_backtest, r[few], L[few], F, rf, 252, 21, 5.0, "HML",
            methods=("mn",))
+    raises("needs RF for the cash remainder", pf.rolling_backtest, r, L, F, None, 252, 21, 5.0, "HML",
+           methods=("mn",))
+    raises("must share the same dates", pf.rolling_backtest, r.iloc[1:], L, F, rf, 252, 21, 5.0, "HML")
 
 
 def test_ruin_handling():
@@ -275,8 +280,8 @@ def test_budget_and_exposure_properties(moments, factor_data):
     assert np.isclose(pf.gmvp_weights(Sigma).sum(), 1.0, rtol=0, atol=1e-12)
     for lam in np.logspace(0, 4, 50):
         assert np.isclose(pf.mean_variance_weights(mu, Sigma, lam).sum(), 1.0, rtol=0, atol=1e-12)
-    F, rf, excess = factor_data
-    B, *_ = pf.estimate_loadings(excess, F, True)
+    F, rf, L = factor_data
+    B, *_ = pf.estimate_loadings(L, F)
     for k, factor in enumerate(B.index):
         np.testing.assert_allclose(B.to_numpy() @ pf.minimum_norm_weights(B, factor), pf.unit_vector(len(B), k),
                                    rtol=0, atol=1e-10)
@@ -323,8 +328,8 @@ def test_allocate_shares_warns_when_a_position_vanishes(cache_copy):
 
 def test_allocate_shares_matches_weightage_cash_for_minimum_norm(factor_data, cache_copy):
     """Fractional shares reproduce the weightage table's cash exactly; whole shares differ by at most one share each."""
-    F, rf, excess = factor_data
-    B, *_ = pf.estimate_loadings(excess, F, True)
+    F, rf, L = factor_data
+    B, *_ = pf.estimate_loadings(L, F)
     w = pd.Series(pf.minimum_norm_weights(B, "HML"), index=B.columns)
     capital = 100_000
     table = pf.weightage_table(w.to_numpy(), list(w.index), capital=capital)

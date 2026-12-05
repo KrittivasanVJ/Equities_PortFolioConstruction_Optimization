@@ -29,7 +29,12 @@ code: the reusable logic lives in the `src/portfolio/` package.
   Tabs: Weights, Risk and return, Charts, Data, Backtest; the last three are drawn
   only while open (`st.tabs(..., on_change="rerun")`). The Backtest tab runs only
   on its button; GMVP and mean-variance backtests use the stock returns alone
-  (`stock_backtest`), only minimum-norm uses the factor data. Library results and finished
+  (`stock_backtest`), only minimum-norm uses the factor data (`min_norm_backtest`,
+  on log returns). Sidebar (demo simplifications): mean-variance has only the
+  lambda slider (log scale, default 5) and the risk-free rate; minimum-norm has
+  no model, intercept or target choice, the target is `inputs.MN_TARGET = "HML"`
+  shown as a label. The library keeps `lambda_for_target_return`,
+  `lambda_for_target_vol` and every factor target, with their tests. Library results and finished
   Vega-Lite chart specs are cached with `st.cache_data` under a small data key
   (tickers, dates, cache file and its mtime) plus the relevant settings; marks
   that follow a setting (the chosen point, the lambda marker) are named
@@ -57,7 +62,8 @@ code: the reusable logic lives in the `src/portfolio/` package.
   `scripts/export_golden.py` and `pytest`, and update `src/portfolio/` to match.
 
 ## Conventions (follow in every notebook)
-- Data: adjusted close prices from yfinance. Daily simple returns.
+- Data: adjusted close prices from yfinance. Daily simple returns (GMVP,
+  mean-variance); daily log returns for minimum-norm (see below).
 - Cache downloaded prices to `data/prices.csv`; load from cache if present.
 - Default tickers: AAPL, MSFT, JPM, XOM, JNJ, PG, KO, NVDA
 - Default date range: 2021-01-01 to 2025-12-31
@@ -67,6 +73,22 @@ code: the reusable logic lives in the `src/portfolio/` package.
   formula says otherwise. Negative weights are expected, not bugs.
 - Use np.linalg.solve, never np.linalg.inv.
 - "1" in formulas is a vector of ones, not the identity matrix.
+
+## Minimum-norm conventions (notebook 04 is the reference)
+- Log returns ln(P_t/P_{t-1}) of adjusted closes; the first day is dropped (not
+  filled with 0).
+- Each stock's raw log return (not an excess return) is regressed with an
+  intercept (`np.linalg.lstsq`) on the five FF5 factors Mkt-RF, SMB, HML, RMW,
+  CMA, in decimals (file / 100). FF5 only: no FF3, no model or intercept option
+  in any caller (`estimate_loadings` keeps `add_intercept=True` as copied).
+- RF is not a regressor and is not subtracted: RF is constant over long stretches
+  (recorded to 0.01%), so its loadings would not be identified (04 A9). RF is
+  used only for the cash remainder: portfolio return w'r + (1 - sum(w)) RF,
+  in-sample and in the backtest (whose minimum-norm Sharpe subtracts RF like
+  GMVP's; the factor benchmark stays an excess return).
+- B is 5 x M (factors x stocks); w = B'(BB')^-1 e_k via np.linalg.solve; only
+  B w = e_k (no budget, no Sigma). At least 5 stocks; "RF" as a target is an
+  error; `estimate_loadings` checks the regressors' rank.
 
 ## Notebook standards
 - Each notebook must run top to bottom with no errors
