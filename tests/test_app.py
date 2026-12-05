@@ -389,7 +389,7 @@ def test_app_too_short_period_shows_day_counts(app):
                in e.value for e in app.error), [e.value for e in app.error]
 
 
-REMOVED_WIDGETS = ["mv_mode", "target_return", "target_vol", "ff_model", "target_factor", "intercept"]
+REMOVED_WIDGETS = ["mv_mode", "target_return", "target_vol", "ff_model", "target_factor", "intercept", "rf"]
 
 
 def _widget_keys(at):
@@ -405,14 +405,29 @@ def test_app_removed_widgets_are_absent(app, choice):
     assert not keys & set(REMOVED_WIDGETS), keys & set(REMOVED_WIDGETS)
     labels = [getattr(e, "label", "") or "" for e in _walk(app.sidebar)]
     assert not any(x in lab for lab in labels for x in ("Choose by", "Target return", "Target risk", "Factor model",
-                                                         "Intercept", "FF3"))
+                                                         "Intercept", "FF3", "Risk-free rate"))
     assert not hasattr(inputs, "MV_MODES")
-    if choice == "Mean-variance":                       # only lambda (log-scale slider, default 5) and rf remain
-        assert {"lam", "rf"} <= keys
+    if choice == "Mean-variance":                       # only lambda remains (log-scale slider, default 5)
+        assert "lam" in keys
         assert app.select_slider(key="lam").value == 5
         assert app.select_slider(key="lam").options == [str(x) for x in inputs.LAMBDA_STEPS]
     else:
-        assert "lam" not in keys and "rf" not in keys
+        assert "lam" not in keys
+
+
+def test_app_mean_variance_sidebar_has_only_the_lambda_slider(app):
+    """Mean-variance adds exactly one widget to GMVP's sidebar: the lambda slider, with its label and tooltip."""
+    gmvp_keys = _widget_keys(app.radio(key="portfolio").set_value("GMVP").run())
+    app.radio(key="portfolio").set_value("Mean-variance").run()
+    _no_errors(app)
+    mv_keys = _widget_keys(app)
+    assert mv_keys - gmvp_keys == {"lam"} and not gmvp_keys - mv_keys
+    lam = app.select_slider(key="lam")
+    assert lam.label == "Risk aversion λ (0.5 to 10,000)"
+    assert lam.help == ("Steps are spaced logarithmically, because the portfolio changes much more between 0.5 and 5 "
+                        "than between 5,000 and 10,000.")
+    assert [x.key for x in app.sidebar.number_input] == ["capital"]           # no risk-free rate box
+    assert len(app.sidebar.select_slider) == 1 and not app.sidebar.slider
 
 
 def test_app_min_norm_target_is_hml(app):
@@ -537,7 +552,15 @@ def test_app_frontier_points(app):
     stocks = data[data["kind"] == "single stocks"].set_index("label")
     np.testing.assert_array_equal(stocks.loc[r.columns, "volatility"].to_numpy(),
                                   pf.asset_stats(r)["annualised volatility"].to_numpy())
-    assert (data["kind"] == "tangency (max Sharpe)").sum() == 1            # rf = 0 is below the GMVP's return
+    assert (data["kind"] == "tangency (max Sharpe, rf = 0)").sum() == 1    # rf = 0 is below the GMVP's return
+    tan = data[data["kind"] == "tangency (max Sharpe, rf = 0)"].iloc[0]
+    w_t, lam_t = pf.tangency_weights(mu, Sigma)                                  # library default rf = 0
+    t = pf.annualised_stats(w_t, mu, Sigma)
+    assert t["Sharpe ratio"] == pytest.approx(t["Expected return"] / t["Volatility"], rel=1e-12)
+    assert tan["volatility"] == t["Volatility"] and tan["expected return"] == t["Expected return"]
+    captions = " ".join(c.value for c in _tab(app, "Charts").caption)
+    assert f"Tangency portfolio (max Sharpe, rf = 0): Sharpe ratio (rf = 0) {t['Sharpe ratio']:.2f}." in captions
+    assert "risk-free rate of" not in captions
 
 
 def test_app_weights_path_marks_chosen_lambda(app):

@@ -64,7 +64,7 @@ def cached_coverage(names, start, end, cache_path, cache_mtime):
 
 
 # ---------------------------------------------------------------- portfolio computations (library calls only, cached)
-SETTING_KEYS = {"GMVP": [], "Mean-variance": ["lam", "rf"], "Minimum-norm": ["target", "capital"]}
+SETTING_KEYS = {"GMVP": [], "Mean-variance": ["lam"], "Minimum-norm": ["target", "capital"]}
 
 
 @st.cache_data(show_spinner=False)
@@ -82,7 +82,6 @@ def compute(choice, settings, data_key, _returns, _log_returns=None):
     if choice in ("GMVP", "Mean-variance"):
         w_g, wg = record(pf.gmvp_weights, Sigma)
         w_eq = pf.equal_weights(len(names))
-        rf = settings.get("rf", 0.0)
         res["warnings"] += wg
         if choice == "GMVP":
             w, lam = w_g, None
@@ -92,9 +91,9 @@ def compute(choice, settings, data_key, _returns, _log_returns=None):
             res["warnings"] += wm
         chosen = choice if choice == "GMVP" else f"Mean-variance (lambda = {lam:.4g})"
         if choice == "Mean-variance":                                # the frontier chart's marked portfolios
-            res["stats"] = {k: pf.annualised_stats(v, mu, Sigma, rf=rf)
+            res["stats"] = {k: pf.annualised_stats(v, mu, Sigma)        # rf = 0: Sharpe = return / volatility
                             for k, v in {chosen: w, "Equal weight": w_eq, "GMVP": w_g}.items()}
-        res.update(weights=pd.Series(w, index=names), lam=lam, rf=rf, exposure=pf.exposure(w), chosen=chosen)
+        res.update(weights=pd.Series(w, index=names), lam=lam, exposure=pf.exposure(w), chosen=chosen)
     else:
         F, rf_d, L = pf.factor_inputs(_log_returns)                  # notebook 04: log returns, five factors, RF
         (B, alpha, r2, E), we = record(pf.estimate_loadings, L, F)
@@ -131,15 +130,16 @@ def gmvp_chart_data(data_key, _returns):
 
 
 @st.cache_data(show_spinner=False)
-def frontier_data(data_key, _returns, rf):
-    """03 A6/A7: the frontier, the tangency portfolio (None if it does not exist) and the stocks' statistics."""
+def frontier_data(data_key, _returns):
+    """03 A6/A7: the frontier, the tangency portfolio at rf = 0 (None if it does not exist) and the stocks'
+    statistics."""
     returns = _returns
     mu, Sigma = pf.estimate_moments(returns)
     out = {"frontier": pf.efficient_frontier(mu, Sigma), "stocks": pf.asset_stats(returns), "tangency": None,
            "no_tangency": None}
     try:
-        w_t, lam_t = pf.tangency_weights(mu, Sigma, rf=rf)
-        out["tangency"] = {"lam": lam_t, **pf.annualised_stats(w_t, mu, Sigma, rf=rf)}
+        w_t, lam_t = pf.tangency_weights(mu, Sigma)                  # rf = 0 (library default)
+        out["tangency"] = {"lam": lam_t, **pf.annualised_stats(w_t, mu, Sigma)}
     except ValueError as exc:
         out["no_tangency"] = str(exc)
     return out
@@ -184,17 +184,17 @@ def charts_tab(choice, settings, res, returns, data_key):
                    "variance. For the GMVP every stock's risk contribution equals its weight.")
         views.show_spec(spec("volatility_comparison_spec", data_key, (cd["volatility"],)), 200)
     elif choice == "Mean-variance":
-        fd = frontier_data(data_key, returns, res["rf"])
+        fd = frontier_data(data_key, returns)
         s = res["stats"]
         points = {"GMVP": ("GMVP", s["GMVP"]["Volatility"], s["GMVP"]["Expected return"]),
                   "Equal weight": ("equal weight", s["Equal weight"]["Volatility"], s["Equal weight"]["Expected return"])}
         if fd["tangency"]:
             t = fd["tangency"]
-            points[f"Tangency (lambda = {t['lam']:.3g})"] = ("tangency (max Sharpe)", t["Volatility"],
+            points[f"Tangency (lambda = {t['lam']:.3g})"] = (views.TANGENCY_KIND, t["Volatility"],
                                                               t["Expected return"])
         fr = fd["frontier"]
         colors = views.ticker_colors(names)
-        frontier = spec("frontier_spec", (data_key, res["rf"]),
+        frontier = spec("frontier_spec", data_key,
                         (views.frontier_frame(fr), views.frontier_points_frame(points, fd["stocks"], fr["x_max"],
                                                                                fr["y_range"]),
                          fr["x_max"], fr["y_range"], colors))
@@ -206,10 +206,9 @@ def charts_tab(choice, settings, res, returns, data_key):
             notes.append(f"The chosen portfolio (volatility {s[res['chosen']]['Volatility']:.1%}) lies beyond the "
                          f"frame.")
         if fd["no_tangency"]:
-            notes.append(f"No tangency portfolio at a risk-free rate of {res['rf']:.2%}: it is not below the GMVP's "
-                         f"expected return.")
+            notes.append("No tangency portfolio at rf = 0: the GMVP's expected return is not positive.")
         else:
-            notes.append(f"Tangency portfolio at a risk-free rate of {res['rf']:.2%}: Sharpe ratio "
+            notes.append(f"Tangency portfolio (max Sharpe, rf = 0): Sharpe ratio (rf = 0) "
                          f"{fd['tangency']['Sharpe ratio']:.2f}.")
         st.caption(" ".join(notes))
         lambdas, W = weights_path_data(data_key, returns)

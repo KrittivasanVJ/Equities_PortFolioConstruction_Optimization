@@ -22,6 +22,8 @@ PORTFOLIOS = ["GMVP", "Mean-variance", "Minimum-norm"]
 MN_TARGET = "HML"            # the minimum-norm target factor (fixed in this demo; the library accepts any of the five)
 LAMBDA_STEPS = [0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 30, 50, 75, 100, 150, 200, 300, 500, 750,
                 1000, 2000, 5000, 10000]                       # log-like 1-2-5 grid, default 5
+LAMBDA_HELP = ("Steps are spaced logarithmically, because the portfolio changes much more between 0.5 and 5 "
+               "than between 5,000 and 10,000.")
 ENV_CACHE = "PORTFOLIO_APP_CACHE"
 
 
@@ -80,8 +82,9 @@ def validate_request(request, today=None):
 def sidebar():
     """Draw the sidebar; returns the data request and the current settings.
 
-    Demo simplifications: the mean-variance portfolio is chosen by its risk aversion lambda only, and the
-    minimum-norm portfolio mimics MN_TARGET (shown read-only); the factor model is always FF5 with an intercept.
+    Demo simplifications: the mean-variance portfolio is chosen by its risk aversion lambda only (the app uses
+    rf = 0: Sharpe ratio = return / volatility, tangency at rf = 0), and the minimum-norm portfolio mimics
+    MN_TARGET (shown read-only); the factor model is always FF5 with an intercept.
     """
     _init_state()
     sb = st.sidebar
@@ -97,10 +100,8 @@ def sidebar():
     choice = sb.radio("Portfolio", PORTFOLIOS, key="portfolio", horizontal=False)
     settings = {"portfolio": choice}
     if choice == "Mean-variance":
-        settings["lam"] = sb.select_slider("Risk aversion lambda (log scale)", options=LAMBDA_STEPS, value=5,
-                                           key="lam")
-        settings["rf"] = sb.number_input("Risk-free rate (% a year, for the Sharpe ratio)", value=0.0, step=0.25,
-                                         key="rf") / 100
+        settings["lam"] = sb.select_slider("Risk aversion λ (0.5 to 10,000)", options=LAMBDA_STEPS, value=5,
+                                           key="lam", help=LAMBDA_HELP)
     elif choice == "Minimum-norm":
         settings["target"] = MN_TARGET
         sb.markdown(f"Target factor: **{MN_TARGET}** (value)")
