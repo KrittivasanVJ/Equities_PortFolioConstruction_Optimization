@@ -93,11 +93,7 @@ export function ExposuresCard({ names, exposures, targetIndex }: ExposuresCardPr
   }));
   return (
     <ChartCard
-      title={
-        <>
-          Factor exposures B<sup>T</sup>w
-        </>
-      }
+      title="Factor exposures Bw"
       help="factorExposure"
       subtitle={
         targetIndex === undefined ? (
