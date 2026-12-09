@@ -1,6 +1,6 @@
 """Command-line administration of the web service.
 
-    uv run python -m portfolio_api.cli create-user --email you@example.com --name "Your Name"
+    uv run python -m portfolio_api.cli create-user --username TeamEquities --name "Team Equities"
     uv run python -m portfolio_api.cli review-link --name "Prof. Yizhen Zhao" --email ...
     uv run python -m portfolio_api.cli warm-cache --start 2015-01-01
 
@@ -115,7 +115,14 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
 
     user = commands.add_parser("create-user", help="create a team account")
-    user.add_argument("--email", required=True)
+    user.add_argument(
+        "--username",
+        "--email",
+        dest="email",
+        metavar="USERNAME",
+        required=True,
+        help="the sign-in name: a username or an email address (stored in lower case)",
+    )
     user.add_argument("--name", required=True)
     user.add_argument("--role", choices=["analyst", "admin"], default="analyst")
     user.add_argument(

@@ -11,6 +11,10 @@ import numpy as np
 
 from .portfolios import MeanVarianceFamily
 
+# Each random portfolio moves away from equal weight by noise of its own scale, drawn
+# log-uniformly between 0.5% and 50%, so the cloud covers near-equal mixes and bold bets alike.
+RANDOM_NOISE_SCALE = (0.005, 0.5)
+
 
 def risk_aversion_grid(low: float = 1.0, high: float = 1e4, per_decade: int = 20) -> np.ndarray:
     """Log-spaced values of λ from ``low`` to ``high`` (inclusive)."""
@@ -38,7 +42,8 @@ def random_portfolios(
     rng = np.random.default_rng(seed)
     n = len(mu)
     noise = rng.standard_normal((count, n))
-    scale = np.exp(rng.uniform(np.log(0.005), np.log(0.5), size=count))
+    low, high = RANDOM_NOISE_SCALE
+    scale = np.exp(rng.uniform(np.log(low), np.log(high), size=count))
     displacement = scale[:, None] * noise
     displacement -= displacement.mean(axis=1, keepdims=True)  # project to sum zero
     weights = 1.0 / n + displacement

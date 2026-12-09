@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -36,11 +36,22 @@ def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False)
 
 
+# Any fixed number identifies the lock that serialises table creation (7374: the course number).
+_CREATE_TABLES_LOCK = 7374
+
+
 def create_tables(engine: Engine) -> None:
-    """Create any missing tables (the models must be imported first)."""
+    """Create any missing tables. Safe when several worker processes start at the same time."""
     from . import models  # noqa: F401  (registers the tables on Base.metadata)
 
-    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        if connection.dialect.name == "postgresql":
+            # The API runs several workers. On an empty database they would all try to create
+            # the same tables at once; this lock lets one create them while the others wait.
+            connection.execute(
+                text("SELECT pg_advisory_xact_lock(:key)"), {"key": _CREATE_TABLES_LOCK}
+            )
+        Base.metadata.create_all(connection)
 
 
 def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:

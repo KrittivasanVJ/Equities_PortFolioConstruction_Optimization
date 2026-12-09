@@ -17,7 +17,7 @@ import portfolio_lib as pl
 from portfolio_lib import PortfolioInputError, PriceSource
 
 from .database import create_tables, make_engine, make_session_factory
-from .routers import analysis, auth, system
+from .routers import analysis, auth, source, system
 from .settings import Settings, get_settings
 
 log = logging.getLogger(__name__)
@@ -70,4 +70,5 @@ def create_app(
     app.include_router(system.router)
     app.include_router(auth.router)
     app.include_router(analysis.router)
+    app.include_router(source.router)
     return app

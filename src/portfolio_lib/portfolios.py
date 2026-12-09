@@ -4,7 +4,8 @@ Notation
     N      number of stocks;  K  number of factors
     μ      (N,)  mean daily returns          Σ   (N×N) covariance of daily returns
     1      (N,)  vector of ones — NOT the identity matrix, as the guideline misprints
-    B      (N×K) factor loadings: row i holds stock i's exposure to each factor
+    B      (K×N) factor loadings, as the professor writes them: row k holds every stock's
+           loading on factor k
     e_k    (K,)  k-th unit vector
 
 Short selling is allowed: weights are unconstrained except where a formula says otherwise,
@@ -22,10 +23,12 @@ computed by solving the linear system Σx = v with ``np.linalg.solve``.
        w(λ) = w_GMVP + z/λ,   z = Σ⁻¹μ − (A/C)·Σ⁻¹1   (a zero-cost tilt: 1ᵀz = 0).
 
 3. Minimum-Norm Portfolio
-       min  wᵀw   subject to  Bᵀw = e_k       ⟹   w = B(BᵀB)⁻¹e_k
-   (The guideline prints Bᵀ(BᵀB)⁻¹e_k, which does not conform for an N×K matrix.) It is the
-   smallest portfolio with exposure 1 to factor k and exposure 0 to every other factor. It has
-   no budget constraint, so its weights need not sum to 1.
+       min  wᵀw   subject to  Bw = e_k        ⟹   w = Bᵀ(BBᵀ)⁻¹e_k
+   (The guideline prints the constraint Bᵀw = e_k with the solution Bᵀ(BᵀB)⁻¹e_k, mixing two
+   orientations of B. With B written factors × stocks, as the professor confirmed, the
+   consistent pair is Bw = e_k and Bᵀ(BBᵀ)⁻¹e_k.) It is the smallest portfolio with exposure 1
+   to factor k and exposure 0 to every other factor. It has no budget constraint, so its
+   weights need not sum to 1.
 """
 
 from __future__ import annotations
@@ -102,24 +105,41 @@ def _solve(matrix: np.ndarray, rhs: np.ndarray, method: str) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 1. Global Minimum-Variance Portfolio
 # --------------------------------------------------------------------------- #
-def gmvp_weights(Sigma) -> np.ndarray:
-    """GMVP weights  w = Σ⁻¹1 / (1ᵀΣ⁻¹1).
+@dataclass(frozen=True)
+class GmvpSolution:
+    """The GMVP and the two steps that produce it.
+
+    Attributes:
+        raw: x = Σ⁻¹1, the solution of Σx = 1 (the "raw" weights).
+        total: 1ᵀΣ⁻¹1 = Σᵢ xᵢ (positive, because Σ is positive definite).
+        weights: w = x / total, which sums to 1.
+    """
+
+    raw: np.ndarray
+    total: float
+    weights: np.ndarray
+
+
+def gmvp_solution(Sigma) -> GmvpSolution:
+    """GMVP weights  w = Σ⁻¹1 / (1ᵀΣ⁻¹1), with the intermediate steps.
 
     Args:
         Sigma: covariance matrix of daily returns (N×N, N ≥ 2).
-
-    Returns:
-        The N weights; they sum to 1 (negative = short position).
 
     Raises:
         PortfolioInputError: Σ is not a usable covariance matrix.
     """
     S = _as_covariance(Sigma, "GMVP")
-    x = _solve(S, np.ones(S.shape[0]), "GMVP")  # x = Σ⁻¹1 (the "raw" weights)
-    total = float(x.sum())  # 1ᵀΣ⁻¹1
+    x = _solve(S, np.ones(S.shape[0]), "GMVP")  # 1. solve Σx = 1
+    total = float(x.sum())  # 2. 1ᵀΣ⁻¹1
     if not np.isfinite(total) or total == 0.0:
         raise PortfolioInputError("1ᵀΣ⁻¹1 is zero or non-finite; the GMVP is not defined.")
-    return x / total  # normalise so the weights sum to 1
+    return GmvpSolution(raw=x, total=total, weights=x / total)  # 3. normalise: Σ w = 1
+
+
+def gmvp_weights(Sigma) -> np.ndarray:
+    """GMVP weights  w = Σ⁻¹1 / (1ᵀΣ⁻¹1); they sum to 1 (negative = short position)."""
+    return gmvp_solution(Sigma).weights
 
 
 # --------------------------------------------------------------------------- #
@@ -192,39 +212,69 @@ def mean_variance_weights(mu, Sigma, lam: float) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 3. Minimum-Norm Portfolio
 # --------------------------------------------------------------------------- #
-def min_norm_weights(B, k: int) -> np.ndarray:
-    """Minimum-norm weights with unit exposure to factor k:  w = B(BᵀB)⁻¹e_k.
+@dataclass(frozen=True)
+class MinNormSolution:
+    """The Minimum-Norm portfolio for one target factor, and the steps that produce it.
 
-    Args:
-        B: factor loadings, shape (N, K); row i is stock i's exposure to each factor.
-        k: index of the target factor (0 ≤ k < K).
-
-    Returns:
-        The N weights; Bᵀw = e_k. They need not sum to 1 (there is no budget constraint).
-
-    Raises:
-        PortfolioInputError: B is malformed, has fewer stocks than factors, or collinear columns.
+    Attributes:
+        gram: BBᵀ (K×K), how the factor rows of B overlap across the stocks.
+        multipliers: ν = (BBᵀ)⁻¹e_k, the solution of (BBᵀ)ν = e_k (one number per factor).
+        weights: w = Bᵀν (N weights); Bw = e_k, and they need not sum to 1.
     """
-    L = np.asarray(B, dtype=float)
-    if L.ndim != 2 or L.shape[1] == 0:
-        raise PortfolioInputError(f"B must be an N×K matrix, got shape {L.shape}.")
-    n_stocks, n_factors = L.shape
-    if not np.isfinite(L).all():
+
+    gram: np.ndarray
+    multipliers: np.ndarray
+    weights: np.ndarray
+
+
+def _as_loadings(B) -> np.ndarray:
+    """B as a float K×N array (factors × stocks) with at least as many stocks as factors."""
+    loadings = np.asarray(B, dtype=float)
+    if loadings.ndim != 2 or loadings.shape[0] == 0:
+        raise PortfolioInputError(
+            f"B must be a K×N matrix (factors × stocks), got shape {loadings.shape}."
+        )
+    if not np.isfinite(loadings).all():
         raise PortfolioInputError("B contains non-finite values (NaN or inf).")
+    n_factors, n_stocks = loadings.shape
     if n_stocks < n_factors:
         raise PortfolioInputError(
             f"The Minimum-Norm portfolio needs at least as many stocks as factors: "
-            f"{n_stocks} stock(s) for {n_factors} factors. Add stocks or use fewer factors."
+            f"{n_stocks} stock(s) for {n_factors} factors. Add stocks."
         )
-    if not 0 <= int(k) < n_factors:
-        raise PortfolioInputError(f"Factor index k must be between 0 and {n_factors - 1}, got {k}.")
+    return loadings
 
-    gram = L.T @ L  # BᵀB (K×K)
+
+def min_norm_solution(B, k: int) -> MinNormSolution:
+    """Minimum-norm weights with unit exposure to factor k:  w = Bᵀ(BBᵀ)⁻¹e_k.
+
+    Args:
+        B: factor loadings, shape (K, N); row k is every stock's loading on factor k.
+        k: index of the target factor (0 ≤ k < K).
+
+    Raises:
+        PortfolioInputError: B is malformed, has fewer stocks than factors, or collinear
+            rows, or k is not a valid factor index.
+    """
+    B = _as_loadings(B)
+    n_factors = B.shape[0]
+    if isinstance(k, bool) or not isinstance(k, int | np.integer) or not 0 <= k < n_factors:
+        raise PortfolioInputError(
+            f"Factor index k must be an integer from 0 to {n_factors - 1}, got {k!r}."
+        )
+
+    gram = B @ B.T  # 1. BBᵀ  (K×K)
     if float(np.linalg.cond(gram)) > _SINGULAR_CONDITION:
         raise PortfolioInputError(
             "The stocks' factor loadings are collinear, so no unique Minimum-Norm portfolio "
             "exists. Add stocks with different factor exposures."
         )
     e_k = np.zeros(n_factors)
-    e_k[int(k)] = 1.0
-    return L @ _solve(gram, e_k, "Minimum-Norm portfolio")  # B·(BᵀB)⁻¹e_k
+    e_k[k] = 1.0  # the target: exposure 1 to factor k, 0 to the others
+    nu = _solve(gram, e_k, "Minimum-Norm portfolio")  # 2. solve (BBᵀ)ν = e_k
+    return MinNormSolution(gram=gram, multipliers=nu, weights=B.T @ nu)  # 3. w = Bᵀν
+
+
+def min_norm_weights(B, k: int) -> np.ndarray:
+    """Minimum-norm weights w = Bᵀ(BBᵀ)⁻¹e_k for B (K×N); Bw = e_k, and they need not sum to 1."""
+    return min_norm_solution(B, k).weights

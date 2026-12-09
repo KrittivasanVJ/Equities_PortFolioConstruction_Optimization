@@ -26,11 +26,11 @@ def moments(prices):
 
 @pytest.fixture
 def loadings():
-    """A 6-stock × 3-factor loading matrix with realistic magnitudes."""
+    """B for 3 factors × 6 stocks (row k = factor k, as the professor writes it)."""
     rng = np.random.default_rng(7)
-    market = rng.uniform(0.6, 1.4, size=(6, 1))
-    style = rng.normal(0.0, 0.5, size=(6, 2))
-    return np.hstack([market, style])
+    market = rng.uniform(0.6, 1.4, size=(1, 6))
+    style = rng.normal(0.0, 0.5, size=(2, 6))
+    return np.vstack([market, style])
 
 
 # --------------------------------------------------------------------------- #
@@ -146,41 +146,48 @@ def test_risk_aversion_must_be_positive_and_finite(moments, bad):
 # Minimum-Norm Portfolio
 # --------------------------------------------------------------------------- #
 def test_min_norm_hits_the_target_exposure_exactly(loadings):
-    for k in range(loadings.shape[1]):
+    for k in range(loadings.shape[0]):
         w = min_norm_weights(loadings, k)
-        target = np.zeros(loadings.shape[1])
+        target = np.zeros(loadings.shape[0])
         target[k] = 1.0
-        assert np.allclose(loadings.T @ w, target, atol=1e-12)  # Bᵀw = e_k
+        assert np.allclose(loadings @ w, target, atol=1e-12)  # Bw = e_k
+
+
+def test_min_norm_matches_the_professors_formula(loadings):
+    """w = Bᵀ(BBᵀ)⁻¹e_k, with B written factors × stocks."""
+    e_k = np.eye(loadings.shape[0])[1]
+    expected = loadings.T @ np.linalg.inv(loadings @ loadings.T) @ e_k
+    assert np.allclose(min_norm_weights(loadings, 1), expected, atol=1e-12)
 
 
 def test_min_norm_is_the_smallest_feasible_portfolio(loadings):
     w = min_norm_weights(loadings, 0)
-    # lstsq returns the minimum-norm solution of the underdetermined system Bᵀw = e_k.
-    reference, *_ = np.linalg.lstsq(loadings.T, np.eye(loadings.shape[1])[0], rcond=None)
+    # lstsq returns the minimum-norm solution of the underdetermined system Bw = e_k.
+    reference, *_ = np.linalg.lstsq(loadings, np.eye(loadings.shape[0])[0], rcond=None)
     assert np.allclose(w, reference, atol=1e-12)
-    # Adding anything from the null space of Bᵀ keeps Bᵀw = e_k but makes w longer.
+    # Adding anything from the null space of B keeps Bw = e_k but makes w longer.
     rng = np.random.default_rng(1)
-    _, _, vt = np.linalg.svd(loadings.T)
-    null_space = vt[loadings.shape[1] :]
+    _, _, vt = np.linalg.svd(loadings)
+    null_space = vt[loadings.shape[0] :]
     for _ in range(100):
         other = w + rng.normal(size=len(null_space)) @ null_space
         assert other @ other > w @ w
 
 
 def test_the_guidelines_printed_min_norm_formula_does_not_conform(loadings):
-    """Erratum: Bᵀ(BᵀB)⁻¹e_k is undefined for an N×K matrix B with N ≠ K."""
-    e_k = np.eye(loadings.shape[1])[0]
+    """Erratum: the printed Bᵀ(BᵀB)⁻¹e_k mixes two orientations of B, so it is undefined."""
+    e_k = np.eye(loadings.shape[0])[0]
     with pytest.raises(ValueError):
-        loadings.T @ np.linalg.solve(loadings.T @ loadings, e_k)  # (K×N)·(K,) does not conform
+        loadings.T @ np.linalg.solve(loadings.T @ loadings, e_k)  # (N×N) solve with a K-vector
 
 
 def test_min_norm_needs_at_least_as_many_stocks_as_factors():
     with pytest.raises(PortfolioInputError, match="at least as many stocks as factors"):
-        min_norm_weights(np.ones((2, 3)), 0)
+        min_norm_weights(np.ones((3, 2)), 0)  # 3 factors, only 2 stocks
 
 
 def test_min_norm_rejects_collinear_loadings():
-    collinear = np.column_stack([np.arange(1, 6), 2 * np.arange(1, 6), np.ones(5)])
+    collinear = np.vstack([np.arange(1, 6), 2 * np.arange(1, 6), np.ones(5)])  # 3 factors × 5
     with pytest.raises(PortfolioInputError, match="collinear"):
         min_norm_weights(collinear, 0)
 
@@ -202,3 +209,37 @@ def test_min_norm_rejects_collinear_loadings():
 def test_invalid_covariance_matrices_are_rejected(Sigma, message):
     with pytest.raises(PortfolioInputError, match=message):
         gmvp_weights(Sigma)
+
+
+# --------------------------------------------------------------------------- #
+# The intermediate steps, and the checks' tolerances
+# --------------------------------------------------------------------------- #
+def test_gmvp_solution_exposes_its_steps():
+    from portfolio_lib import gmvp_solution
+
+    Sigma = np.array([[0.04, 0.01, 0.0], [0.01, 0.09, 0.02], [0.0, 0.02, 0.16]])
+    solution = gmvp_solution(Sigma)
+    assert np.allclose(Sigma @ solution.raw, 1.0)
+    assert np.isclose(solution.total, solution.raw.sum())
+    assert np.allclose(solution.weights, solution.raw / solution.total)
+
+
+def test_min_norm_rejects_a_factor_name_as_index():
+    from portfolio_lib import PortfolioInputError, min_norm_solution
+
+    B = np.random.default_rng(0).normal(size=(3, 5))  # 3 factors × 5 stocks
+    with pytest.raises(PortfolioInputError, match="must be an integer"):
+        min_norm_solution(B, "HML")
+
+
+def test_mean_variance_optimality_check_passes_when_every_mean_is_zero():
+    """With μ = 0 the optimum is the GMVP; the check must not fail on rounding alone."""
+    from portfolio_api.analysis import _mean_variance_checks
+    from portfolio_lib import mean_variance_family
+
+    Sigma = np.array([[0.04, 0.01, 0.0], [0.01, 0.09, 0.02], [0.0, 0.02, 0.16]]) / 252
+    mu = np.zeros(3)
+    family = mean_variance_family(mu, Sigma)
+    for lam in (1.0, 10.0, 1e4):
+        checks = _mean_variance_checks(family.weights(lam), lam, family, mu, Sigma)
+        assert all(check.passed for check in checks[:2]), [c.detail for c in checks]

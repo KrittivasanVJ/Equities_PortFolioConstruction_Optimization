@@ -1,13 +1,21 @@
-"""Fama-French factors and every stock's factor loadings: the matrix B.
+"""The five Fama-French factors and every stock's factor loadings: the matrix B.
 
-The Minimum-Norm portfolio needs B, which the guideline does not define. Lecture 2
-("Application to Portfolio Construction") does: regress each stock's daily excess return on
-the factors,
+The Minimum-Norm portfolio needs B, which the guideline does not define. Following Lecture 2
+and the professor's answers to the team, each stock's raw daily LOG return is regressed, with
+an intercept, on the five Fama-French factors (FF5):
 
-    r_{i,t} − RF_t = α_i + β_i·MKT_t + s_i·SMB_t + h_i·HML_t (+ r_i·RMW_t + c_i·CMA_t) + ε_{i,t},
+    R_{i,t} = α_i + β_i·MKT_t + s_i·SMB_t + h_i·HML_t + r_i·RMW_t + c_i·CMA_t + ε_{i,t},
 
-and stack the slope coefficients into the N×K exposure matrix B (row i = stock i). For
-portfolio weights w, Bᵀw is the portfolio's exposure to each factor.
+where R_{i,t} = ln(P_t / P_{t−1}). RF is not subtracted, and it is not a regressor either: the
+daily file records it to 0.01%, so over long stretches it is constant and cannot be told
+apart from the intercept.
+
+B is the K × N matrix of slopes, written as the professor writes it: row k holds every stock's
+loading on factor k, column i is stock i. For portfolio weights w, Bw is the portfolio's
+exposure to each factor.
+
+(μ and Σ, used by the GMVP and Mean-Variance portfolios, stay on daily SIMPLE returns: only
+simple returns add up exactly across the stocks of a portfolio.)
 
 The factor files come from Kenneth French's data library (``data/factors/``). The files store
 values in PERCENT; they are converted to decimals here. RF is the daily one-month T-bill return.
@@ -28,13 +36,12 @@ from .diagnostics import Notice, PortfolioInputError
 # --------------------------------------------------------------------------- #
 # Models and their files
 # --------------------------------------------------------------------------- #
+# FF5 only, as the professor asked.
 FACTOR_MODELS: dict[str, tuple[str, ...]] = {
-    "ff3": ("Mkt-RF", "SMB", "HML"),
     "ff5": ("Mkt-RF", "SMB", "HML", "RMW", "CMA"),
 }
 
 FACTOR_MODEL_NAMES: dict[str, str] = {
-    "ff3": "Fama-French 3-factor",
     "ff5": "Fama-French 5-factor",
 }
 
@@ -48,7 +55,6 @@ FACTOR_DESCRIPTIONS: dict[str, str] = {
 }
 
 _FACTOR_FILES: dict[str, str] = {
-    "ff3": "F-F_Research_Data_Factors_daily.csv",
     "ff5": "F-F_Research_Data_5_Factors_2x3_daily.csv",
 }
 
@@ -104,7 +110,7 @@ def _load_factors_cached(model: str, data_dir: str) -> pd.DataFrame:
     return read_french_daily_csv(Path(data_dir) / _FACTOR_FILES[model])
 
 
-def load_factors(model: str = "ff3", data_dir: str | Path = FACTOR_DATA_DIR) -> pd.DataFrame:
+def load_factors(model: str = "ff5", data_dir: str | Path = FACTOR_DATA_DIR) -> pd.DataFrame:
     """Daily factor returns (decimals) for ``model``, with the risk-free rate in column ``RF``."""
     names = _factor_names(model)
     table = _load_factors_cached(model, str(data_dir))
@@ -119,16 +125,18 @@ class FactorLoadings:
     """Each stock's estimated exposure to each factor.
 
     Attributes:
-        model: ``"ff3"`` or ``"ff5"``.
-        factors: the K factor names, in column order of ``B``.
-        tickers: the N stocks, in row order of ``B``.
-        B: slope coefficients, shape (N, K).
+        model: ``"ff5"``.
+        factors: the K factor names, in row order of ``B``.
+        tickers: the N stocks, in column order of ``B``.
+        B: slope coefficients, shape (K, N): row k = factor k, column i = stock i.
         alpha: daily intercepts α_i, shape (N,).
-        t_stats: heteroskedasticity-robust (White HC1) t-statistics of the slopes, shape (N, K).
-        r_squared: share of each stock's excess-return variance explained by the factors, (N,).
+        t_stats: heteroskedasticity-robust (White HC1) t-statistics of the slopes, shape (K, N).
+        r_squared: share of each stock's log-return variance explained by the factors, (N,).
         n_obs: number of days in the regressions.
         start, end: first and last day in the regressions.
-        rf_daily: average daily risk-free rate over those days.
+        rf_daily: average daily risk-free rate over those days (for the Sharpe ratio).
+        log_returns: what was explained: daily log returns R (days × stocks).
+        factor_returns: what explains it: daily factor returns (days × factors).
     """
 
     model: str
@@ -142,34 +150,29 @@ class FactorLoadings:
     start: pd.Timestamp
     end: pd.Timestamp
     rf_daily: float
+    log_returns: pd.DataFrame
+    factor_returns: pd.DataFrame
 
 
-def estimate_factor_loadings(
-    returns: pd.DataFrame, model: str = "ff3", factors: pd.DataFrame | None = None
-) -> tuple[FactorLoadings, list[Notice]]:
-    """Regress every stock's daily excess return on the factors (one OLS per stock).
+def log_returns(returns: pd.DataFrame) -> pd.DataFrame:
+    """Daily log returns R_t = ln(P_t / P_{t−1}) = ln(1 + r_t), from daily simple returns r_t."""
+    return np.log1p(returns)
 
-    Args:
-        returns: daily simple returns, dates × tickers, no missing values.
-        model: ``"ff3"`` or ``"ff5"``.
-        factors: factor table (decimals, with ``RF``); loaded from ``data/factors`` if omitted.
 
-    Returns:
-        (FactorLoadings, notices). A notice is added when the factor data ends before the sample.
+def _overlap_with_factors(
+    returns: pd.DataFrame, table: pd.DataFrame
+) -> tuple[pd.DataFrame, pd.DataFrame, list[Notice]]:
+    """The stock returns and factor rows on the days both exist, and a notice if days are lost.
 
     Raises:
-        PortfolioInputError: fewer than 60 days overlap with the factor data.
+        PortfolioInputError: fewer than MIN_TRADING_DAYS days overlap.
     """
-    names = _factor_names(model)
-    table = load_factors(model) if factors is None else factors
-
     # Align on dates, not on column names: real tickers such as RF (Regions Financial) or
     # CMA (Comerica) share names with factor columns.
     days = returns.index.intersection(table.index)
-    stock_returns, factor_table = returns.loc[days], table.loc[days]
+    coverage_end = table.index.max()
 
     notices: list[Notice] = []
-    coverage_end = table.index.max()
     if returns.index.max() > coverage_end:
         notices.append(
             Notice(
@@ -184,41 +187,98 @@ def estimate_factor_loadings(
             f"on {coverage_end.date()}); at least {MIN_TRADING_DAYS} are needed. Choose an "
             f"earlier period."
         )
+    return returns.loc[days], table.loc[days], notices
 
-    tickers = list(returns.columns)
-    rf = factor_table["RF"].to_numpy()
-    Y = stock_returns.to_numpy() - rf[:, None]  # excess (T × N)
-    X = np.column_stack([np.ones(len(days)), factor_table[list(names)].to_numpy()])  # T × (K+1)
+
+def _design_matrix(factor_returns: pd.DataFrame) -> np.ndarray:
+    """X = [1, f_1, …, f_K]: a column of ones for the intercept α, then one column per factor.
+
+    Raises:
+        PortfolioInputError: the columns are linearly dependent, so the loadings are not
+            identified (OLS would return one arbitrary solution among infinitely many).
+    """
+    X = np.column_stack([np.ones(len(factor_returns)), factor_returns.to_numpy()])
+    rank = int(np.linalg.matrix_rank(X))
+    if rank < X.shape[1]:
+        raise PortfolioInputError(
+            f"The factor returns are linearly dependent over these {len(X)} days (rank {rank} "
+            f"of {X.shape[1]}), so the stocks' loadings cannot be told apart. Choose a longer "
+            f"period."
+        )
+    return X
+
+
+def _ols(X: np.ndarray, Y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Least squares for every stock at once: coefficients (K+1 × N) and residuals (T × N)."""
+    coef, *_ = np.linalg.lstsq(X, Y, rcond=None)
+    return coef, Y - X @ coef
+
+
+def _robust_t_stats(X: np.ndarray, residuals: np.ndarray, coef: np.ndarray) -> np.ndarray:
+    """White (HC1) heteroskedasticity-robust t-statistics of the coefficients, (K+1) × N.
+
+    Daily returns are heteroskedastic (Lecture 2), so the classical formula would misstate how
+    precisely each loading is known:
+
+        Var(β̂) = (XᵀX)⁻¹ · Xᵀ diag(e²) X · (XᵀX)⁻¹ · T / (T − p)
+    """
     n_obs, n_params = X.shape
-
-    coef, *_ = np.linalg.lstsq(X, Y, rcond=None)  # (K+1) × N
-    resid = Y - X @ coef
-
-    # White (HC1) robust standard errors: daily returns are heteroskedastic (Lecture 2), so the
-    # classical formula would misstate how precisely each loading is known.
-    #   Var(β̂) = (XᵀX)⁻¹ · Xᵀ diag(e²) X · (XᵀX)⁻¹ · T / (T − p)
-    # (XᵀX)⁻¹ is obtained by solving against the identity (a small, well-conditioned system).
-    bread = np.linalg.solve(X.T @ X, np.eye(n_params))
+    bread = np.linalg.solve(X.T @ X, np.eye(n_params))  # (XᵀX)⁻¹, solved against the identity
     t_stats = np.empty_like(coef)
-    for i in range(Y.shape[1]):
-        meat = (X * resid[:, [i]]).T @ (X * resid[:, [i]])
-        cov_i = bread @ meat @ bread * n_obs / (n_obs - n_params)
-        t_stats[:, i] = coef[:, i] / np.sqrt(np.diag(cov_i))
+    for i in range(residuals.shape[1]):
+        scaled = X * residuals[:, [i]]  # row t of X multiplied by stock i's residual e_t
+        covariance = bread @ (scaled.T @ scaled) @ bread * n_obs / (n_obs - n_params)
+        t_stats[:, i] = coef[:, i] / np.sqrt(np.diag(covariance))
+    return t_stats
 
+
+def _r_squared(Y: np.ndarray, residuals: np.ndarray) -> np.ndarray:
+    """Share of each column's variance explained by the regression: 1 − SS_resid / SS_total."""
     total = ((Y - Y.mean(axis=0)) ** 2).sum(axis=0)
-    r_squared = 1.0 - (resid**2).sum(axis=0) / total
+    return 1.0 - (residuals**2).sum(axis=0) / total
+
+
+def estimate_factor_loadings(
+    returns: pd.DataFrame, model: str = "ff5", factors: pd.DataFrame | None = None
+) -> tuple[FactorLoadings, list[Notice]]:
+    """Regress every stock's daily log return on the five factors (one OLS per stock).
+
+    Args:
+        returns: daily simple returns, dates × tickers, no missing values.
+        model: ``"ff5"``.
+        factors: factor table (decimals, with ``RF``); loaded from ``data/factors`` if omitted.
+
+    Returns:
+        (FactorLoadings, notices). A notice is added when the factor data ends before the sample.
+
+    Raises:
+        PortfolioInputError: fewer than 60 days overlap with the factor data, or the factor
+            returns are linearly dependent.
+    """
+    names = list(_factor_names(model))
+    table = load_factors(model) if factors is None else factors
+    stock_returns, factor_table, notices = _overlap_with_factors(returns, table)
+
+    R = log_returns(stock_returns)  # ln(1 + r), RF not subtracted   (T × N)
+    explanatory = factor_table[names]  # f_1 … f_K   (T × K)
+    X = _design_matrix(explanatory)  # [1, f]   (T × K+1)
+    Y = R.to_numpy()
+    coef, residuals = _ols(X, Y)  # row 0 = α, rows 1… = B   (K+1 × N)
+    t_stats = _robust_t_stats(X, residuals, coef)
 
     loadings = FactorLoadings(
         model=model,
         factors=tuple(names),
-        tickers=tickers,
-        B=coef[1:].T,
+        tickers=list(returns.columns),
+        B=coef[1:],
         alpha=coef[0],
-        t_stats=t_stats[1:].T,
-        r_squared=r_squared,
-        n_obs=n_obs,
-        start=days.min(),
-        end=days.max(),
-        rf_daily=float(rf.mean()),
+        t_stats=t_stats[1:],
+        r_squared=_r_squared(Y, residuals),
+        n_obs=len(Y),
+        start=R.index.min(),
+        end=R.index.max(),
+        rf_daily=float(factor_table["RF"].mean()),
+        log_returns=R,
+        factor_returns=explanatory,
     )
     return loadings, notices

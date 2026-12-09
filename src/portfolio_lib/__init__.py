@@ -9,14 +9,15 @@ Modules
     prices        downloading adjusted close prices and storing them
     returns       tickers + dates → aligned daily simple returns
     estimation    μ, Σ, correlations and the conditioning of Σ
-    factors       Fama-French factors and the factor-loading matrix B
+    factors       the five Fama-French factors and the factor-loading matrix B (K×N)
     portfolios    Minimum-Norm, GMVP and Mean-Variance weights (closed form)
     metrics       return, volatility, Sharpe ratio, VaR, Expected Shortfall, drawdown
     frontier      the λ sweep along the efficient frontier, and random portfolios
 
-Conventions: adjusted close prices, daily simple returns, daily moments (annualise only for
-display), short selling allowed, ``np.linalg.solve`` instead of matrix inverses, and "1" in
-the formulas is the vector of ones.
+Conventions: adjusted close prices; daily simple returns for μ and Σ and raw daily log
+returns for the factor regressions (as the professor specified); daily moments (annualise only
+for display); short selling allowed; ``np.linalg.solve`` instead of matrix inverses; and "1"
+in the formulas is the vector of ones.
 """
 
 import yfinance as yf  # noqa: F401  (re-exported: notebook 01 patches `portfolio_lib.yf.download`)
@@ -49,6 +50,7 @@ from .factors import (
     FactorLoadings,
     estimate_factor_loadings,
     load_factors,
+    log_returns,
     read_french_daily_csv,
 )
 from .frontier import frontier_points, random_portfolios, risk_aversion_grid
@@ -61,10 +63,14 @@ from .metrics import (
     risk_contributions,
 )
 from .portfolios import (
+    GmvpSolution,
     MeanVarianceFamily,
+    MinNormSolution,
+    gmvp_solution,
     gmvp_weights,
     mean_variance_family,
     mean_variance_weights,
+    min_norm_solution,
     min_norm_weights,
 )
 from .prices import (
@@ -99,8 +105,10 @@ __all__ = [
     "CovarianceDiagnostics",
     "CsvPriceStore",
     "FactorLoadings",
+    "GmvpSolution",
     "MeanVarianceFamily",
     "MemoryPriceStore",
+    "MinNormSolution",
     "Notice",
     "PortfolioInputError",
     "PortfolioMetrics",
@@ -115,13 +123,16 @@ __all__ = [
     "fetch_returns",
     "frontier_points",
     "gmvp",
+    "gmvp_solution",
     "gmvp_weights",
     "historical_var_es",
     "load_factors",
     "load_returns",
+    "log_returns",
     "max_drawdown",
     "mean_variance_family",
     "mean_variance_weights",
+    "min_norm_solution",
     "min_norm_weights",
     "normalize_tickers",
     "portfolio_daily_returns",

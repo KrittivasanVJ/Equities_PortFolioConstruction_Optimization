@@ -58,7 +58,7 @@ class FactorOut(ApiModel):
 
 
 class FactorModelOut(ApiModel):
-    id: Literal["ff3", "ff5"]
+    id: Literal["ff5"]
     name: str
     factors: list[FactorOut]
     data_start: date
@@ -76,7 +76,7 @@ class MetaOut(ApiModel):
     default_start: date
     default_end: date
     default_risk_aversion: float
-    default_factor_model: Literal["ff3", "ff5"]
+    default_factor_model: Literal["ff5"]
     factor_models: list[FactorModelOut]
     limits: LimitsOut
     trading_days_per_year: int
@@ -90,7 +90,7 @@ class AnalysisRequest(ApiModel):
     tickers: list[str] = Field(min_length=1, max_length=100)
     start: date
     end: date
-    factor_model: Literal["ff3", "ff5"] = "ff3"
+    factor_model: Literal["ff5"] = "ff5"  # FF5 only, as the professor asked
 
     @field_validator("tickers")
     @classmethod
@@ -141,9 +141,16 @@ class PortfolioOut(ApiModel):
     checks: list[CheckOut]
 
 
+class GmvpOut(PortfolioOut):
+    raw_weights: list[float]  # x = Σ⁻¹1, the solution of Σx = 1
+    total: float  # 1ᵀΣ⁻¹1; the weights are x / total
+
+
 class MinNormOut(PortfolioOut):
     factor: str  # the target factor, e.g. "SMB"
     factor_index: int
+    gram: list[list[float]]  # BᵀB (K × K)
+    multipliers: list[float]  # ν = (BᵀB)⁻¹e_k; the weights are Bν
 
 
 class MeanVariancePointOut(PortfolioOut):
@@ -182,13 +189,21 @@ class EstimatesOut(ApiModel):
     min_eigenvalue: float
 
 
+class RegressionSampleOut(ApiModel):
+    """Evenly spaced days of the regression data (for scatter plots); daily decimals."""
+
+    dates: list[date]
+    factors: dict[str, list[float]]  # each factor's return on those days
+    log_returns: dict[str, list[float]]  # each stock's daily log return R = ln(1 + r)
+
+
 class FactorsOut(ApiModel):
-    model: Literal["ff3", "ff5"]
+    model: Literal["ff5"]
     model_name: str
     names: list[str]
     descriptions: list[str]
-    loadings: list[list[float]]  # B, N × K
-    t_stats: list[list[float]]  # robust t-statistics of B
+    loadings: list[list[float]]  # B, K × N: row k = factor k, column i = stock i
+    t_stats: list[list[float]]  # robust t-statistics of B (K × N)
     alpha: list[float]  # annualised intercepts
     r_squared: list[float]
     days: int
@@ -196,11 +211,21 @@ class FactorsOut(ApiModel):
     end: date
     data_end: date  # last day covered by the Fama-French files
     risk_free_rate: float  # average annual T-bill rate over the regression window
+    regression: RegressionSampleOut
 
 
 class RiskReturnPoint(ApiModel):
     volatility: float
     expected_return: float
+
+
+class PreviewOut(ApiModel):
+    """The first trading days of the sample, to show how prices become returns."""
+
+    dates: list[date]  # the day before the first return, then one date per return
+    prices: dict[str, list[float]]  # adjusted close on each date
+    returns: dict[str, list[float]]  # r_t = P_t / P_{t−1} − 1 (one fewer than prices)
+    log_returns: dict[str, list[float]]  # ln(1 + r_t), used by the factor regressions
 
 
 class SampleOut(ApiModel):
@@ -210,6 +235,7 @@ class SampleOut(ApiModel):
     start: date
     end: date
     days: int
+    preview: PreviewOut
 
 
 class AnalysisOut(ApiModel):
@@ -220,7 +246,7 @@ class AnalysisOut(ApiModel):
     growth: GrowthOut
     estimates: EstimatesOut
     factors: FactorsOut
-    gmvp: PortfolioOut
+    gmvp: GmvpOut
     mean_variance: MeanVarianceOut
     min_norm: list[MinNormOut]
     equal_weight: PortfolioOut
@@ -235,3 +261,18 @@ class RunSummaryOut(ApiModel):
     end: date
     factor_model: str
     days: int
+
+
+# --------------------------------------------------------------------------- #
+# Source code shown in the interface's code windows
+# --------------------------------------------------------------------------- #
+class CodeBlockOut(ApiModel):
+    name: str  # e.g. "gmvp_solution" or "MeanVarianceFamily.weights"
+    file: str  # e.g. "src/portfolio_lib/portfolios.py"
+    start_line: int  # line number of the first line of ``source`` in that file
+    source: str
+
+
+class CodeOut(ApiModel):
+    topic: str
+    blocks: list[CodeBlockOut]

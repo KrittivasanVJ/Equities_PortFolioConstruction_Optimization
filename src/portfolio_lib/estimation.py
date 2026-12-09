@@ -20,6 +20,9 @@ from .diagnostics import Notice, PortfolioInputError
 def estimate_moments(returns: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
     """Sample mean vector and covariance matrix of **daily** returns.
 
+        μ̂_i  = (1/T) Σ_t r_{t,i}                              the average daily return
+        Σ̂_ij = (1/(T−1)) Σ_t (r_{t,i} − μ̂_i)(r_{t,j} − μ̂_j)    how stocks i and j co-move
+
     Returns ``(mu, Sigma)`` as numpy arrays of shape ``(N,)`` and ``(N, N)``.
     """
     if not isinstance(returns, pd.DataFrame):
@@ -28,8 +31,8 @@ def estimate_moments(returns: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
         raise PortfolioInputError("returns contains NaN values; drop or align them first.")
     if len(returns) < 2:
         raise PortfolioInputError("Need at least 2 observations to estimate a covariance matrix.")
-    mu = returns.mean().to_numpy(dtype=float)
-    Sigma = returns.cov().to_numpy(dtype=float)
+    mu = returns.mean().to_numpy(dtype=float)  # μ̂: one average per column (stock)
+    Sigma = returns.cov().to_numpy(dtype=float)  # Σ̂: divides by T − 1 (unbiased)
     return mu, Sigma
 
 

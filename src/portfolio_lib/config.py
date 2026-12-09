@@ -16,7 +16,7 @@ DEFAULT_TICKERS: list[str] = ["AAPL", "MSFT", "JPM", "XOM", "JNJ", "PG", "KO", "
 DEFAULT_START = "2021-01-01"
 DEFAULT_END = "2025-12-31"
 DEFAULT_RISK_AVERSION = 10.0  # λ for the mean-variance portfolio when the page first loads
-DEFAULT_FACTOR_MODEL = "ff3"  # Fama-French three-factor model
+DEFAULT_FACTOR_MODEL = "ff5"  # Fama-French five-factor model (the only one, as the professor asked)
 
 # --------------------------------------------------------------------------- #
 # Conventions

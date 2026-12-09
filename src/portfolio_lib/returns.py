@@ -47,12 +47,15 @@ class ReturnsSample:
         requested: the cleaned tickers as the user entered them (order preserved).
         dropped: requested tickers that were removed (no data, or no prices in the range).
         notices: non-fatal messages for the user (dropped tickers, a later start, ...).
+        prices: the adjusted closes the returns were computed from (dates × tickers; may
+            contain gaps on days a stock did not trade).
     """
 
     returns: pd.DataFrame
     requested: list[str]
     dropped: list[str] = field(default_factory=list)
     notices: list[Notice] = field(default_factory=list)
+    prices: pd.DataFrame | None = None
 
     @property
     def tickers(self) -> list[str]:
@@ -136,8 +139,11 @@ def _align_and_convert(
     start: pd.Timestamp,
     end: pd.Timestamp,
     notices: list[Notice],
-) -> tuple[pd.DataFrame, list[str]]:
-    """Steps 4-5: slice, drop tickers without prices, align dates, compute simple returns."""
+) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
+    """Steps 4-5: slice, drop tickers without prices, align dates, compute simple returns.
+
+    Returns (prices in the window, daily simple returns, tickers removed for lack of prices).
+    """
     window = prices.reindex(columns=valid).loc[start:end]
     no_data = [t for t in valid if window[t].dropna().empty]
     if no_data:
@@ -169,7 +175,7 @@ def _align_and_convert(
                 f"{'has' if len(late) == 1 else 'have'} a shorter price history.",
             )
         )
-    return returns, no_data
+    return window, returns, no_data
 
 
 def _check_sample_size(returns: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> None:
@@ -238,11 +244,15 @@ def fetch_returns(
     if not valid:
         raise PortfolioInputError(f"None of the requested tickers returned data: {requested}.")
 
-    returns, no_data = _align_and_convert(prices, valid, start_ts, end_ts, notices)
+    window, returns, no_data = _align_and_convert(prices, valid, start_ts, end_ts, notices)
     _check_sample_size(returns, start_ts, end_ts)
     returns.index.name = "Date"
     return ReturnsSample(
-        returns=returns, requested=requested, dropped=invalid + no_data, notices=notices
+        returns=returns,
+        requested=requested,
+        dropped=invalid + no_data,
+        notices=notices,
+        prices=window,
     )
 
 

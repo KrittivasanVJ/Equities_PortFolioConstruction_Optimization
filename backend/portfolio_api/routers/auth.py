@@ -40,7 +40,7 @@ def _open_session(user: User, settings: Settings) -> SessionOut:
 def sign_in(
     body: SignInRequest, request: Request, session: SessionDep, settings: SettingsDep
 ) -> SessionOut:
-    """Sign in with email and password."""
+    """Sign in with a username (or email address) and password; case does not matter."""
     email = body.email.strip().lower()
     user = session.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(body.password, user.password_hash):
@@ -48,7 +48,7 @@ def sign_in(
             verify_password(body.password, _TIMING_DECOY_HASH)
         record_event(session, "sign_in_failed", None, {"email": email}, request)
         session.commit()  # keep the audit event even though the request fails
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Email or password is incorrect.")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Username or password is incorrect.")
     record_event(session, "sign_in", user, request=request)
     return _open_session(user, settings)
 
