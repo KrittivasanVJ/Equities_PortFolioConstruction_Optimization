@@ -91,6 +91,11 @@
   min-height: calc(100vh - var(--topbar-height));
 }
 
+/* The guide docked: a narrow rail of step numbers. */
+.body.docked {
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+}
+
 .sidebar {
   position: sticky;
   top: var(--topbar-height);
@@ -107,7 +112,8 @@
 }
 
 @media (max-width: 960px) {
-  .body {
+  .body,
+  .body.docked {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -133,8 +139,13 @@
     padding: 0 var(--space-4);
   }
 
-  .brand {
-    min-width: 0;
+  .brand,
+  .brand > div {
+    min-width: 0; /* lets the product name shorten with an ellipsis */
+  }
+
+  .user {
+    gap: var(--space-1);
   }
 
   .product {
@@ -152,7 +163,8 @@
     padding: 0 var(--space-2);
   }
 
-  .signOut > span {
+  .signOut > span,
+  .topLink > span {
     display: none;
   }
 }
