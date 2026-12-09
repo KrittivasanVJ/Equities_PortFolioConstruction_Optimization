@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decimal,
+  dollars,
   integer,
   longDate,
   multiple,
@@ -33,5 +34,19 @@ describe("format", () => {
   it("formats calendar dates without a time-zone shift", () => {
     expect(longDate("2021-01-05")).toBe("5 Jan 2021");
     expect(longDate("2025-12-31")).toBe("31 Dec 2025");
+  });
+});
+
+describe("dollars", () => {
+  it("shows cents by default and whole dollars on request", () => {
+    expect(dollars(3.214)).toBe("$3.21");
+    expect(dollars(10.71)).toBe("$10.71");
+    expect(dollars(32140.6, false)).toBe("$32,141");
+    expect(dollars(10000, false)).toBe("$10,000");
+    expect(dollars(1, false)).toBe("$1");
+  });
+
+  it("puts the minus sign before the dollar sign", () => {
+    expect(dollars(-2.5)).toBe("−$2.50");
   });
 });

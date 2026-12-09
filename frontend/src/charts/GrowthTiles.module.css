@@ -7,10 +7,19 @@
   list-style: none;
 }
 
+/* A tile is a button: selecting it opens the stock in full. */
 .tile {
+  display: block;
+  height: 100%;
   padding: var(--space-3) var(--space-4) var(--space-4);
   background: var(--color-surface);
   border: var(--border);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) ease;
+}
+
+.tile:hover {
+  border-color: var(--color-accent);
 }
 
 .header {
@@ -64,4 +73,20 @@
 .stats dd {
   margin: 0;
   font-weight: var(--weight-strong);
+}
+
+/* The amount picker above the tiles (and in the full view). */
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.amountLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-secondary);
 }

@@ -43,6 +43,12 @@ export function multiple(value: number, digits = 2): string {
   return `${decimal(value, digits)}×`;
 }
 
+/** Money: 3.214 → "$3.21"; without cents, 32140.6 → "$32,141" */
+export function dollars(value: number, cents = true): string {
+  const digits = cents ? 2 : 0;
+  return `${sign(value, digits, false)}$${fixed(value, digits)}`;
+}
+
 /** 1254 → "1,254" */
 export function integer(value: number): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);

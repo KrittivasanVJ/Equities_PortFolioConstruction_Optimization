@@ -26,7 +26,7 @@ export const GLOSSARY = {
   },
   growthOfOne: {
     title: "Growth of $1",
-    body: "What $1 invested on the first day would be worth on each later day, with dividends reinvested.",
+    body: "What $1 (or the amount you choose) invested at the close of the first day would be worth on each later day, with dividends reinvested.",
   },
   tradingDays: {
     title: "Trading days",

@@ -7,11 +7,10 @@ import { useState, type FormEvent } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 import styles from "./TickerInput.module.css";
+import { QUICK_ADD } from "../content/companies";
 
 // Yahoo Finance symbols: letters, digits and . - ^ = (e.g. BRK-B). Mirrors the API's check.
 const TICKER_PATTERN = /^[A-Z0-9.\-^=]{1,15}$/;
-
-const QUICK_ADD = ["GOOGL", "AMZN", "META", "TSLA", "BRK-B", "V", "WMT", "COST", "CVX", "PFE"];
 
 interface TickerInputProps {
   tickers: string[];

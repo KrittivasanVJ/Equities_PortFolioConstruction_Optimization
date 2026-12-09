@@ -1,7 +1,10 @@
 /** Step 3 — the data that went in: aligned daily returns from adjusted prices. */
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { CodeButton } from "../code/CodeButton";
 import { useResult } from "../analysis/AnalysisContext";
-import { GrowthTiles } from "../charts/GrowthTiles";
+import { GrowthDetail } from "../charts/GrowthDetail";
+import { AMOUNTS, AmountPicker, GrowthTiles, money, type Amount } from "../charts/GrowthTiles";
 import { ChartCard } from "../components/ChartCard";
 import { DataTable } from "../components/DataTable";
 import { Formula, Frac } from "../components/Formula";
@@ -9,7 +12,8 @@ import { Term } from "../components/Help";
 import { Notice } from "../components/Notice";
 import { Panel } from "../components/Panel";
 import { StatRow, StatTile } from "../components/StatTile";
-import { integer, longDate, multiple, percent } from "../lib/format";
+import { dollars, integer, longDate, multiple, percent } from "../lib/format";
+import { useStoredChoice } from "../lib/useStoredChoice";
 import { StepFrame } from "../layout/StepFrame";
 import styles from "./steps.module.css";
 import { ReturnValue } from "../components/ReturnValue";
@@ -18,6 +22,18 @@ export function DataStep() {
   const result = useResult();
   const { sample, assets, growth } = result;
   const finalGrowth = (ticker: string) => growth.series[ticker][growth.series[ticker].length - 1];
+  const [amount, setAmount] = useStoredChoice<Amount>("equities.growthAmount", AMOUNTS, 1);
+  const [open, setOpen] = useState<string | null>(null);
+  const invested = dollars(amount, false);
+
+  const close = () => {
+    const last = open;
+    setOpen(null);
+    // Back to the tile of the last stock shown, so the keyboard continues from there.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-ticker="${last}"]`)?.focus(),
+    );
+  };
 
   return (
     <StepFrame number={3}>
@@ -43,22 +59,31 @@ export function DataStep() {
       ))}
 
       <ChartCard
-        title="Growth of $1 in each stock"
+        title={`Growth of ${invested} in each stock`}
         help="growthOfOne"
-        subtitle="All tiles share one vertical scale, so a higher line means more growth. Hover over a line to read any day."
-        chart={<GrowthTiles dates={growth.dates} series={growth.series} assets={assets} />}
+        subtitle="All tiles share one vertical scale, so a higher line means more growth. Hover over a line to read any day; select a tile to see it in full."
+        toolbar={<AmountPicker value={amount} onChange={setAmount} />}
+        chart={
+          <GrowthTiles
+            dates={growth.dates}
+            series={growth.series}
+            assets={assets}
+            amount={amount}
+            onOpen={setOpen}
+          />
+        }
         table={
           <DataTable
-            caption="Growth of $1, return and volatility per stock"
+            caption={`Growth of ${invested}, return and volatility per stock`}
             rows={assets}
             rowKey={(a) => a.ticker}
             columns={[
               { key: "ticker", header: "Stock", render: (a) => a.ticker },
               {
                 key: "growth",
-                header: "$1 became",
+                header: `${invested} became`,
                 align: "right",
-                render: (a) => `$${finalGrowth(a.ticker).toFixed(2)}`,
+                render: (a) => money(finalGrowth(a.ticker) * amount, amount),
               },
               {
                 key: "multiple",
@@ -88,6 +113,21 @@ export function DataStep() {
           />
         }
       />
+      {open &&
+        createPortal(
+          <GrowthDetail
+            assets={assets}
+            ticker={open}
+            onTicker={setOpen}
+            onClose={close}
+            startDate={sample.preview.dates[0]}
+            dates={growth.dates}
+            series={growth.series}
+            amount={amount}
+            onAmount={setAmount}
+          />,
+          document.body,
+        )}
 
       <Panel
         title="From prices to returns"

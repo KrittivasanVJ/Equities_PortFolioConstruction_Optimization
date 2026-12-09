@@ -10,6 +10,8 @@ interface ChartCardProps {
   subtitle?: ReactNode;
   /** The legend, shown above the chart (required whenever a chart has two or more series). */
   legend?: ReactNode;
+  /** Controls that change what the chart and the table show, above both. */
+  toolbar?: ReactNode;
   chart: ReactNode;
   /** The same values as a table: the accessible twin of the chart. */
   table: ReactNode;
@@ -18,7 +20,16 @@ interface ChartCardProps {
 }
 
 /** A chart with a "Chart | Table" switch, so every value can be read without the picture. */
-export function ChartCard({ title, help, subtitle, legend, chart, table, footer }: ChartCardProps) {
+export function ChartCard({
+  title,
+  help,
+  subtitle,
+  legend,
+  toolbar,
+  chart,
+  table,
+  footer,
+}: ChartCardProps) {
   const [view, setView] = useState<"chart" | "table">("chart");
   return (
     <Panel
@@ -38,6 +49,7 @@ export function ChartCard({ title, help, subtitle, legend, chart, table, footer 
         />
       }
     >
+      {toolbar && <div className={styles.toolbar}>{toolbar}</div>}
       {view === "chart" ? (
         <>
           {legend && <div className={styles.legend}>{legend}</div>}

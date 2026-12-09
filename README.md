@@ -38,6 +38,10 @@ code is copied from the repository by a test (`frontend/src/content/architecture
 that fails when a function it shows changes. The step guide on the left can be docked to a rail
 of step numbers and brought back.
 
+**Growth of $1.** Step 3's growth chart can show $1, $100, $1,000 or $10,000 invested in each
+stock (the amount scales every figure; the growth is unchanged). Selecting a tile opens that
+stock in full: its company name and sector, a chart with dates and dollars, and its key figures.
+
 ## Architecture
 
 ```
