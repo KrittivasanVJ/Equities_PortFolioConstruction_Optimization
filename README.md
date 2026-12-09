@@ -28,6 +28,16 @@ project guideline and where (and in which code) the app meets it. A **light / da
 next to it; returns are shown green (gain) or red (loss). The sign-in page shows flowing
 candlesticks on made-up prices behind the card.
 
+**Architecture page.** The **Architecture** link in the top bar opens two diagrams of the
+application. *Components* shows what runs where (browser, Netlify, Caddy, FastAPI, the engine,
+the Fama-French file, PostgreSQL, Yahoo Finance); select a component to read what it does.
+*Requests and method calls* draws each of the six requests the interface makes as a sequence
+diagram, one arrow per method call; select a call to see its code in two halves (where the call
+is made, how it is handled), as code without comments or as a plain-language explanation. The
+code is copied from the repository by a test (`frontend/src/content/architecture/sources.test.ts`)
+that fails when a function it shows changes. The step guide on the left can be docked to a rail
+of step numbers and brought back.
+
 ## Architecture
 
 ```
@@ -100,6 +110,10 @@ uv run pytest                                  # engine and API: 79 tests
 uv run ruff check src backend tests            # lint (formatting: uv run ruff format)
 cd frontend && npm run typecheck && npm test && npm run build
 ```
+
+After changing a function that the Architecture page shows, refresh its copy with
+`npx vitest run -u src/content/architecture` (in `frontend/`), and check that its explanation in
+`src/content/architecture/blocks.ts` still describes it.
 
 The tests cover each closed form against a numerical optimiser, the optimality conditions, the
 guideline corrections below, the data pipeline's guards and caching, the factor regressions,

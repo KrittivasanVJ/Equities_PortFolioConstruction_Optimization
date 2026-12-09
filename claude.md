@@ -41,6 +41,10 @@ code: a FastAPI back end (`backend/portfolio_api`) and a React front end
   Weights: blue long, red short. Returns: green gain, red loss. Green also marks
   passed checks. Source code in the code windows uses a full syntax palette
   (One Light / One Dark). All explanatory text lives in `frontend/src/content/`.
+- The Architecture page shows real code, copied by
+  `frontend/src/content/architecture/sources.test.ts`. That test fails when a shown function
+  changes: refresh with `npx vitest run -u src/content/architecture` and update the
+  explanation in `blocks.ts` if the function's behaviour changed.
 
 ## Do not
 - Do not use PyPortfolioOpt, riskfolio, or other portfolio libraries for
