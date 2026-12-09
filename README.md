@@ -16,6 +16,18 @@ Each step says what is computed and why. Every formula is shown, every term has 
 definition, every chart has a table view, and the server verifies each portfolio against its
 defining property (weights sum to 1, first-order condition, exact factor exposures, …).
 
+**Show the code.** Every result has a "Show the code" button. It opens a full-screen window: on
+the left, the Python function that computed the result, served by the running API
+(`GET /api/source/{topic}`), so it is always the code that is actually deployed; on the right, an
+animation of the same computation with the user's own numbers, step by step, with the code line
+of each step highlighted (full syntax colours; comments and docstrings can be hidden). Eight
+topics: the request pipeline, prices → returns, μ and Σ, the
+factor regressions, the GMVP, the mean-variance family, the Minimum-Norm portfolio and the
+verification checks. The **Guideline** button in the top bar lists every requirement of the
+project guideline and where (and in which code) the app meets it. A **light / dark** toggle sits
+next to it; returns are shown green (gain) or red (loss). The sign-in page shows flowing
+candlesticks on made-up prices behind the card.
+
 ## Architecture
 
 ```
@@ -34,7 +46,8 @@ defining property (weights sum to 1, first-order condition, exact factor exposur
   portfolios, risk metrics. Used by the notebooks and the web service alike, so every formula
   exists once.
 * **API** (`backend/portfolio_api`) — authentication (team accounts, reviewer links), one
-  analysis endpoint that returns every portfolio for every λ and factor, the Postgres price cache,
+  analysis endpoint that returns every portfolio for every λ and factor (with the intermediate
+  steps of each formula), the source endpoint behind the code windows, the Postgres price cache,
   the audit trail.
 * **Interface** (`frontend`) — the guided workflow. No chart library: all charts are plain SVG.
 
@@ -63,7 +76,7 @@ cp .env.example .env        # set APP_SECRET_KEY; point APP_DATABASE_URL at Post
 uv run uvicorn portfolio_api.main:create_app --factory --reload
 
 # 2. A team account
-uv run python -m portfolio_api.cli create-user --email you@northeastern.edu --name "Your Name"
+uv run python -m portfolio_api.cli create-user --username TeamEquities --name "Team Equities"
 
 # 3. Interface (http://localhost:5173), in a second terminal
 cd frontend && npm ci && npm run dev
@@ -104,7 +117,7 @@ sign-in, reviewer links and access control.
 4. On the instance: `cd deploy && cp .env.example .env`, fill in the values, then
    `docker compose up -d --build`. Caddy obtains the HTTPS certificate automatically.
 5. Create accounts and pre-load prices:
-   `docker compose exec api python -m portfolio_api.cli create-user --email … --name …` and
+   `docker compose exec api python -m portfolio_api.cli create-user --username … --name …` and
    `docker compose exec api python -m portfolio_api.cli warm-cache`.
 
 **Interface on Netlify**
@@ -113,6 +126,14 @@ sign-in, reviewer links and access control.
 2. Set the environment variable `VITE_API_URL=https://api.your-domain`, then deploy.
 3. Add the site's address to `APP_CORS_ORIGINS` and `APP_FRONTEND_URL` in `deploy/.env` and
    restart the API (`docker compose up -d`).
+
+**Smallest setup (the one running for the demonstration).** One t4g.small instance and no RDS
+or domain: `docker compose --profile local-db up -d --build` also runs Postgres in a container
+(`APP_DATABASE_URL=postgresql+psycopg://equities:<LOCAL_DB_PASSWORD>@db:5432/equities_portfolio`),
+and `API_DOMAIN=<a-b-c-d>.sslip.io` (the instance's public IP with dashes) gives Caddy a name it
+can obtain a Let's Encrypt certificate for. The interface is built locally with
+`VITE_API_URL=https://<a-b-c-d>.sslip.io npm run build` and uploaded with
+`netlify deploy --prod --no-build --dir frontend/dist`. Cost: about $0.55 a day.
 
 Set an AWS budget alert, and stop the instance and the database after grading.
 
@@ -130,7 +151,11 @@ Set an AWS budget alert, and stop the instance and the database after grading.
 
 1. **Minimum-Norm**: the solution is w = B(BᵀB)⁻¹e_k. The printed Bᵀ(BᵀB)⁻¹e_k does not conform
    for an N×K matrix B. B — not defined in the guideline — is the matrix of Fama-French loadings
-   from Lecture 2 ("Application to Portfolio Construction").
+   from Lecture 2 ("Application to Portfolio Construction"). Following the professor's answers
+   to the team (notebook 04), B is written **factors × stocks** (K × N), so the consistent pair
+   is Bw = e_k and **w = Bᵀ(BBᵀ)⁻¹e_k**; each stock's **raw daily log return** ln(1 + r) is
+   regressed, with an intercept, on the **five** Fama-French factors (RF neither subtracted nor
+   a regressor).
 2. **Mean-Variance**: γ = (A − λ)/C with A = 1ᵀΣ⁻¹μ and C = 1ᵀΣ⁻¹1. The printed
    γ = ((1/λ)A − 1)/C makes the weights sum to 1 only when λ = 1.
 3. "1" in the formulas is the **vector of ones**, not the identity matrix.
@@ -140,7 +165,8 @@ the formulas are shown.
 
 ## Conventions
 
-Daily simple returns of adjusted prices; estimates are daily and annualised only for display
-(× 252, × √252). Short selling is allowed. Linear systems are solved with `np.linalg.solve`; no
+Daily simple returns of adjusted prices for μ and Σ (a portfolio's simple return is exactly the
+weighted sum of its stocks'); raw daily log returns for the factor regressions, FF5 only, as the
+professor specified. Estimates are daily and annualised only for display (× 252, × √252). Short selling is allowed. Linear systems are solved with `np.linalg.solve`; no
 inverse is formed. No portfolio-optimisation library is used — scipy only cross-checks the closed
 forms in the tests.
