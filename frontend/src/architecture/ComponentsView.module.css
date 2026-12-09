@@ -1,0 +1,238 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: var(--border);
+}
+
+.hint {
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--border);
+  font-size: var(--text-sm);
+  color: var(--color-ink-secondary);
+}
+
+/* ------------------------------------------------------------------ the drawing */
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: var(--space-4);
+  font-family: var(--font-sans);
+}
+
+.zone {
+  fill: var(--color-page);
+  stroke: var(--color-line-strong);
+  stroke-width: 1;
+}
+
+.zoneLabel,
+.containerLabel {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--color-ink-secondary);
+}
+
+.container {
+  fill: none;
+  stroke: var(--color-ink-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+
+.containerLabel {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.link line,
+.linkActive line {
+  stroke-width: 2;
+}
+
+.link line {
+  stroke: var(--color-ink);
+}
+
+.linkActive line {
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+
+.link text,
+.linkActive text {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.link text {
+  fill: var(--color-ink-secondary);
+}
+
+.linkActive text {
+  fill: var(--color-accent);
+}
+
+.head {
+  fill: var(--color-ink);
+}
+
+.headActive {
+  fill: var(--color-accent);
+}
+
+.node,
+.nodeSelected {
+  cursor: pointer;
+}
+
+.node:focus-visible,
+.nodeSelected:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.box {
+  fill: var(--color-surface);
+  stroke: var(--color-ink);
+  stroke-width: 2;
+  transition:
+    fill var(--motion-fast) ease,
+    stroke var(--motion-fast) ease;
+}
+
+.node:hover .box,
+.node:focus-visible .box {
+  stroke: var(--color-accent);
+}
+
+.nodeSelected .box {
+  fill: var(--color-accent-soft);
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+
+.node:focus-visible .box,
+.nodeSelected:focus-visible .box {
+  stroke-width: 4;
+}
+
+.boxTitle {
+  font-size: 16px;
+  font-weight: 700;
+  fill: var(--color-ink);
+}
+
+.boxLine {
+  font-size: 13px;
+  font-weight: 500;
+  fill: var(--color-ink-secondary);
+}
+
+/* ------------------------------------------------------------------ the selected component */
+.details {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-5);
+  border-top: var(--border-strong);
+}
+
+.detailsMain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.where,
+.sideLabel {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.sideLabel {
+  color: var(--color-ink-secondary);
+}
+
+.name {
+  font-size: var(--text-xl);
+}
+
+.description {
+  max-width: 70ch;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+  color: var(--color-ink-secondary);
+}
+
+.detailsSide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.connections {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--border);
+}
+
+.connection {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  border-bottom: var(--border);
+  background: transparent;
+  text-align: left;
+}
+
+.connection:hover .connectionName {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.connectionName {
+  font-weight: var(--weight-label);
+}
+
+.connectionLabel {
+  font-size: var(--text-sm);
+  color: var(--color-ink-secondary);
+}
+
+/* Narrow screens: the drawing keeps a legible size and scrolls sideways. */
+@media (max-width: 860px) {
+  .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .scroller {
+    overflow-x: auto;
+  }
+
+  .svg {
+    min-width: 860px;
+    padding: var(--space-2);
+  }
+}

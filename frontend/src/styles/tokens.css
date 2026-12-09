@@ -110,7 +110,9 @@
   /* Layout */
   --topbar-height: 64px;
   --sidebar-width: 280px;
+  --rail-width: 64px; /* the step guide, docked */
   --content-max: 1180px;
+  --architecture-max: 1440px; /* the Architecture page: room for the diagrams */
 }
 
 /* ------------------------------------------------------------------------------------------

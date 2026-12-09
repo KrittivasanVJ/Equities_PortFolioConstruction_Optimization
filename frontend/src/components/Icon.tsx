@@ -17,6 +17,7 @@ const PATHS = {
   signOut: "M8 4H4v12h4M12 6l4 4-4 4M16 10H8",
   refresh: "M16 10a6 6 0 1 1-2-4.5M16 3v4h-4",
   code: "M7 5l-5 5 5 5M13 5l5 5-5 5",
+  diagram: "M2 3h6v4H2zM12 13h6v4h-6zM5 7v8h7",
   play: "M6 4l10 6-10 6z",
   pause: "M7 4v12M13 4v12",
   moon: "M16 12.5A6.5 6.5 0 0 1 7.5 4 6.5 6.5 0 1 0 16 12.5z",

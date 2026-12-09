@@ -90,3 +90,55 @@ describe("withoutComments", () => {
     expect(shown[4]).toEqual(lines[4]); // no comment: unchanged
   });
 });
+
+describe("tokenize TypeScript", () => {
+  const ts = (source: string, ...wanted: TokenKind[]) =>
+    tokenize(source, "typescript")
+      .filter((t) => wanted.includes(t.kind))
+      .map((t) => [t.kind, t.text] as [TokenKind, string]);
+
+  it("marks keywords, the name being defined, calls and constants", () => {
+    expect(
+      ts("const run = useCallback(async () => null);", "keyword", "definition", "call", "constant"),
+    ).toEqual([
+      ["keyword", "const"],
+      ["definition", "run"],
+      ["call", "useCallback"],
+      ["keyword", "async"],
+      ["constant", "null"],
+    ]);
+  });
+
+  it("recognises line comments, block comments and the three kinds of string", () => {
+    const source = "/** Doc. */\nconst a = \"x\"; // note\nconst b = 'y' + `${a}/${b}`;";
+    expect(ts(source, "comment", "string")).toEqual([
+      ["comment", "/** Doc. */"],
+      ["string", '"x"'],
+      ["comment", "// note"],
+      ["string", "'y'"],
+      ["string", "`${a}/${b}`"],
+    ]);
+  });
+
+  it("does not take // inside a string for a comment", () => {
+    expect(ts('fetch("https://example.com")', "comment")).toEqual([]);
+  });
+
+  it("does not carry a definition across a line break", () => {
+    expect(ts("x as const\nfoo(1)", "definition")).toEqual([]);
+  });
+
+  it("keeps the text intact, and hides comments line by line", () => {
+    const source = "const a = 1; // one\n/* two\n   lines */\nreturn a;";
+    expect(
+      tokenize(source, "typescript")
+        .map((t) => t.text)
+        .join(""),
+    ).toBe(source);
+    const shown = tokenizeLines(source, "typescript").map(withoutComments);
+    expect(shown[0]?.map((t) => t.text).join("")).toBe("const a = 1;");
+    expect(shown[1]).toBeNull();
+    expect(shown[2]).toBeNull();
+    expect(shown[3]?.map((t) => t.text).join("")).toBe("return a;");
+  });
+});

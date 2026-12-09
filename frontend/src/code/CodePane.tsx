@@ -1,17 +1,20 @@
 /**
- * The left half of a code window: the server's source, with line numbers, syntax colours and
- * the lines of the current phase marked. The first marked line is scrolled into view whenever
- * the phase changes. Comments and docstrings can be hidden; the line numbers still match the
- * file, so a hidden stretch shows as a jump in the numbering.
+ * Source code with line numbers, syntax colours and some lines marked: the left half of a code
+ * window, and both halves of the Architecture page's call window. The first marked line is
+ * scrolled into view whenever the marks change. Comments and docstrings can be hidden; the
+ * line numbers still match the file, so a hidden stretch shows as a jump in the numbering.
  */
 import { useEffect, useMemo, useRef } from "react";
 import type { CodeBlock } from "../api/types";
 import type { CodeLine } from "../content/codeTours";
 import styles from "./CodePane.module.css";
-import { tokenizeLines, withoutComments } from "./highlight";
+import { tokenizeLines, withoutComments, type Language } from "./highlight";
+
+/** A block of code; without a language it is the server's Python. */
+export type PaneBlock = CodeBlock & { language?: Language };
 
 interface CodePaneProps {
-  blocks: CodeBlock[];
+  blocks: PaneBlock[];
   /** The lines the current phase is about. */
   current: CodeLine[];
   showComments: boolean;
@@ -45,7 +48,7 @@ export function CodePane({ blocks, current, showComments }: CodePaneProps) {
 }
 
 /** For each block, the indexes of the lines the phase highlights. */
-function markedLines(blocks: CodeBlock[], current: CodeLine[]): Map<string, Set<number>> {
+function markedLines(blocks: PaneBlock[], current: CodeLine[]): Map<string, Set<number>> {
   const marked = new Map<string, Set<number>>();
   for (const { block, text } of current) {
     const source = blocks.find((b) => b.name === block)?.source;
@@ -58,13 +61,16 @@ function markedLines(blocks: CodeBlock[], current: CodeLine[]): Map<string, Set<
 }
 
 interface BlockProps {
-  block: CodeBlock;
+  block: PaneBlock;
   marked?: Set<number>;
   showComments: boolean;
 }
 
 function Block({ block, marked, showComments }: BlockProps) {
-  const lines = useMemo(() => tokenizeLines(block.source), [block.source]);
+  const lines = useMemo(
+    () => tokenizeLines(block.source, block.language),
+    [block.source, block.language],
+  );
   const shown = useMemo(
     () => (showComments ? lines : lines.map(withoutComments)),
     [lines, showComments],
@@ -75,7 +81,8 @@ function Block({ block, marked, showComments }: BlockProps) {
       <figcaption className={styles.file}>
         <span className={styles.name}>{block.name}</span>
         <span>
-          {block.file} · lines {block.startLine}–{last}
+          {block.file} ·{" "}
+          {last === block.startLine ? `line ${last}` : `lines ${block.startLine}–${last}`}
         </span>
       </figcaption>
       <pre className={styles.code}>

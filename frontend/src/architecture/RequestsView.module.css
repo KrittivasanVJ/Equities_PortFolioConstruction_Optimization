@@ -1,0 +1,195 @@
+/* ------------------------------------------------------------------ the request picker */
+.picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 2px solid var(--color-ink);
+  border-right: 0;
+  border-bottom: 0;
+  background: var(--color-surface);
+}
+
+/* Touching cells share one stroke: each draws only its right and bottom edges. */
+.option,
+.optionSelected {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-right: 2px solid var(--color-ink);
+  border-bottom: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.option:hover {
+  background: var(--color-page);
+}
+
+.optionSelected {
+  background: var(--color-ink);
+  color: var(--color-surface);
+}
+
+.optionName {
+  font-weight: var(--weight-strong);
+}
+
+.optionRoute {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-ink-secondary);
+}
+
+.optionSelected .optionRoute {
+  color: var(--color-inverse-secondary);
+}
+
+/* ------------------------------------------------------------------ the selected request */
+.panel {
+  background: var(--color-surface);
+  border: var(--border);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: var(--border);
+}
+
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.route {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.method {
+  padding: 1px var(--space-2);
+  background: var(--color-accent);
+  color: var(--color-surface);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+}
+
+.path {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.title {
+  font-size: var(--text-xl);
+}
+
+.summary {
+  max-width: 80ch;
+  color: var(--color-ink-secondary);
+}
+
+.trigger {
+  flex: none;
+  max-width: 260px;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-ink);
+  background: var(--color-page);
+}
+
+.trigger dt {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-secondary);
+}
+
+.trigger dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: var(--border);
+  background: var(--color-page);
+}
+
+.hint {
+  flex: 1 1 420px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-secondary);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  color: var(--color-ink-secondary);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.legendCall,
+.legendRequest,
+.legendReply {
+  display: inline-block;
+  width: 28px;
+  border-top: 2px solid var(--color-ink);
+}
+
+.legendRequest {
+  border-top: 3px solid var(--color-accent);
+}
+
+.legendReply {
+  border-top: 2px dashed var(--color-ink-secondary);
+}
+
+@media (max-width: 1000px) {
+  .picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .header {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .trigger {
+    max-width: none;
+  }
+}

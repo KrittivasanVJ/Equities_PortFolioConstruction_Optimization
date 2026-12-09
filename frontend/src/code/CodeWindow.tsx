@@ -13,6 +13,7 @@ import { Button } from "../components/Button";
 import { LoadingBar } from "../components/LoadingBar";
 import { CODE_TOURS } from "../content/codeTours";
 import { useModal } from "../lib/useModal";
+import { useStoredFlag } from "../lib/useStoredFlag";
 import { ChecksAnimation } from "./animations/ChecksAnimation";
 import { FactorsAnimation } from "./animations/FactorsAnimation";
 import { GmvpAnimation } from "./animations/GmvpAnimation";
@@ -51,7 +52,7 @@ export function CodeWindow({ topic, onClose }: CodeWindowProps) {
   const source = useSource(topic);
   const [phase, setPhase] = useState(0);
   const [playing, setPlaying] = useState(() => !prefersReducedMotion());
-  const [showComments, setShowComments] = useRememberedFlag(COMMENTS_KEY, true);
+  const [showComments, setShowComments] = useStoredFlag(COMMENTS_KEY, true);
   const dialog = useRef<HTMLDivElement>(null);
   const titleId = useId();
 
@@ -225,27 +226,6 @@ function useSource(topic: CodeTopic): { code: SourceCode | null; error: string |
     };
   }, [topic]);
   return state;
-}
-
-/** A yes/no preference remembered in localStorage. */
-function useRememberedFlag(key: string, initial: boolean): [boolean, (value: boolean) => void] {
-  const [value, setValue] = useState(() => {
-    try {
-      const stored = window.localStorage.getItem(key);
-      return stored === null ? initial : stored === "true";
-    } catch {
-      return initial;
-    }
-  });
-  const update = (next: boolean) => {
-    setValue(next);
-    try {
-      window.localStorage.setItem(key, String(next));
-    } catch {
-      // Not remembering is harmless.
-    }
-  };
-  return [value, update];
 }
 
 function prefersReducedMotion(): boolean {

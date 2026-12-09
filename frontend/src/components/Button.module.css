@@ -7,6 +7,7 @@
   font-weight: var(--weight-strong);
   letter-spacing: 0.01em;
   white-space: nowrap;
+  text-decoration: none;
   transition:
     background-color 120ms ease,
     border-color 120ms ease,
@@ -56,6 +57,13 @@
 .quiet:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+/* A quiet link to the page that is open: underlined, like a selected tab. */
+.quiet[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .button:disabled {

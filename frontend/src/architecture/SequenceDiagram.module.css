@@ -1,0 +1,328 @@
+.diagram {
+  position: relative;
+  background: var(--color-surface);
+}
+
+/* ------------------------------------------------------------------ the lane headings */
+.head {
+  position: sticky;
+  top: var(--topbar-height);
+  z-index: 3;
+  padding: var(--space-3) 0;
+  background: var(--color-surface);
+  border-bottom: var(--border);
+}
+
+.zones,
+.lanes {
+  display: grid;
+}
+
+.zone {
+  margin: 0 var(--space-2) var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 2px solid var(--color-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--color-ink-secondary);
+}
+
+.lane,
+.laneHighlighted {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin: 0 var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  border: 2px solid var(--color-ink);
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.laneHighlighted {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.laneName {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  line-height: 1.2;
+}
+
+.laneDetail {
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--color-ink-secondary);
+}
+
+/* ------------------------------------------------------------------ lifelines and headings */
+.body {
+  position: relative;
+  padding: var(--space-2) 0 var(--space-5);
+}
+
+.lifelines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lifeline,
+.lifelineHighlighted {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--color-line-strong);
+}
+
+.lifelineHighlighted {
+  border-left-color: var(--color-accent);
+}
+
+.phase {
+  position: relative;
+  z-index: 1;
+  margin: var(--space-5) 0 var(--space-1);
+  padding: 0 var(--space-4);
+  border-top: 1px solid var(--color-line-strong);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.phase:first-of-type {
+  margin-top: var(--space-3);
+}
+
+/* The heading sits on its rule, covering the lifelines behind it. */
+.phase span {
+  position: relative;
+  top: -0.55em;
+  padding: 0 var(--space-2);
+  background: var(--color-surface);
+}
+
+/* ------------------------------------------------------------------ rows */
+.callRow,
+.requestRow,
+.replyRow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  padding: var(--space-2) 0 30px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+}
+
+/* A label covers the lifelines behind it, on the row's own background, so it reads cleanly. */
+.callRow:hover,
+.requestRow:hover,
+.callRow:focus-visible,
+.requestRow:focus-visible {
+  background: var(--color-accent-soft);
+}
+
+.label,
+.labelReversed {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+  background: var(--color-surface);
+}
+
+.callRow:hover .label,
+.callRow:hover .labelReversed,
+.requestRow:hover .label,
+.requestRow:hover .labelReversed,
+.callRow:focus-visible .label,
+.callRow:focus-visible .labelReversed,
+.requestRow:focus-visible .label,
+.requestRow:focus-visible .labelReversed {
+  background: var(--color-accent-soft);
+}
+
+.labelReversed {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--space-1);
+  background: var(--color-ink);
+  color: var(--color-surface);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+.requestRow .number {
+  background: var(--color-accent);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.labelReversed .text {
+  align-items: flex-end;
+}
+
+.code {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.requestRow .code {
+  font-size: 15px;
+  color: var(--color-accent);
+}
+
+.codeIcon {
+  flex: none;
+  color: var(--color-ink-disabled);
+}
+
+.callRow:hover .codeIcon,
+.requestRow:hover .codeIcon,
+.callRow:focus-visible .codeIcon,
+.requestRow:focus-visible .codeIcon {
+  color: var(--color-accent);
+}
+
+.caption {
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  color: var(--color-ink-secondary);
+}
+
+.replyLabel {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-ink-secondary);
+}
+
+/* ------------------------------------------------------------------ arrows */
+/* A line from lane centre to lane centre; the head is a triangle centred on the line. */
+.arrowRight,
+.arrowLeft {
+  position: absolute;
+  bottom: 14px;
+  height: 0;
+  color: var(--color-ink);
+  border-top: 2px solid currentColor;
+}
+
+.arrowRight::after,
+.arrowLeft::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+}
+
+.arrowRight::after {
+  right: -1px;
+  border-left: 9px solid currentColor;
+}
+
+.arrowLeft::after {
+  left: -1px;
+  border-right: 9px solid currentColor;
+}
+
+.requestRow .arrowRight,
+.requestRow .arrowLeft {
+  color: var(--color-accent);
+  border-top-width: 3px;
+}
+
+.requestRow .arrowRight::after,
+.requestRow .arrowLeft::after {
+  top: -7.5px;
+  border-top-width: 6px;
+  border-bottom-width: 6px;
+}
+
+.requestRow .arrowRight::after {
+  border-left-width: 11px;
+}
+
+.requestRow .arrowLeft::after {
+  border-right-width: 11px;
+}
+
+.replyRow .arrowRight,
+.replyRow .arrowLeft {
+  color: var(--color-ink-secondary);
+  border-top-style: dashed;
+}
+
+.callRow:hover .arrowRight,
+.callRow:hover .arrowLeft,
+.callRow:hover .loop,
+.callRow:focus-visible .arrowRight,
+.callRow:focus-visible .arrowLeft,
+.callRow:focus-visible .loop {
+  color: var(--color-accent);
+}
+
+/* A call within the same lane: out to the right, down, and back to the lifeline. */
+.loop {
+  position: absolute;
+  bottom: 8px;
+  width: 30px;
+  height: 18px;
+  color: var(--color-ink);
+  border: 2px solid currentColor;
+  border-left: 0;
+}
+
+.loop::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: -1px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-right: 9px solid currentColor;
+}
+
+/* Narrow screens: the diagram keeps its width and scrolls sideways. */
+@media (max-width: 900px) {
+  .scroller {
+    overflow-x: auto;
+  }
+
+  .diagram {
+    min-width: 860px;
+  }
+}

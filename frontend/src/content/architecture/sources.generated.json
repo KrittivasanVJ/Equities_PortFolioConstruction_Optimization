@@ -1,0 +1,450 @@
+{
+  "page.periodBuild": {
+    "name": "PeriodStep · build",
+    "file": "frontend/src/steps/PeriodStep.tsx",
+    "language": "typescript",
+    "startLine": 64,
+    "source": "const build = async () => {\n  if (await run()) navigate(\"/step/3\");\n};"
+  },
+  "page.signInSubmit": {
+    "name": "SignInPage · submit",
+    "file": "frontend/src/pages/SignInPage.tsx",
+    "language": "typescript",
+    "startLine": 23,
+    "source": "const submit = async (event: FormEvent) => {\n  event.preventDefault();\n  setBusy(true);\n  setError(null);\n  try {\n    await signIn(email, password);\n    navigate(from, { replace: true });\n  } catch (reason) {\n    setError(reason instanceof ApiError ? reason.message : \"Sign-in failed. Please try again.\");\n  } finally {\n    setBusy(false);\n  }\n};"
+  },
+  "page.reviewEffect": {
+    "name": "ReviewPage · open the link",
+    "file": "frontend/src/pages/ReviewPage.tsx",
+    "language": "typescript",
+    "startLine": 24,
+    "source": "useEffect(() => {\n  if (started.current) return; // React may run effects twice in development\n  started.current = true;\n  const token = window.location.hash.replace(/^#/, \"\");\n  window.history.replaceState(null, \"\", window.location.pathname); // drop the token from the URL\n  if (!token) {\n    setError(\"This link is incomplete. Please open the full link you received.\");\n    return;\n  }\n  openReviewLink(token)\n    .then(() => navigate(\"/step/1\", { replace: true }))\n    .catch((reason: unknown) =>\n      setError(reason instanceof ApiError ? reason.message : \"This link could not be opened.\"),\n    );\n}, [openReviewLink, navigate]);"
+  },
+  "page.useSource": {
+    "name": "useSource",
+    "file": "frontend/src/code/CodeWindow.tsx",
+    "language": "typescript",
+    "startLine": 208,
+    "source": "function useSource(topic: CodeTopic): { code: SourceCode | null; error: string | null } {\n  const [state, setState] = useState<{ code: SourceCode | null; error: string | null }>({\n    code: null,\n    error: null,\n  });\n  useEffect(() => {\n    let current = true;\n    api.source(topic).then(\n      (code) => current && setState({ code, error: null }),\n      (reason: unknown) =>\n        current &&\n        setState({\n          code: null,\n          error: reason instanceof ApiError ? reason.message : \"The code could not be loaded.\",\n        }),\n    );\n    return () => {\n      current = false;\n    };\n  }, [topic]);\n  return state;\n}"
+  },
+  "state.run": {
+    "name": "AnalysisProvider · run",
+    "file": "frontend/src/analysis/AnalysisContext.tsx",
+    "language": "typescript",
+    "startLine": 157,
+    "source": "const run = useCallback(async () => {\n  setRunning(true);\n  setError(null);\n  const requested = inputs;\n  try {\n    const analysis = await api.analyse(requested);\n    setResult(analysis);\n    setResultInputs(requested);\n    // Keep the user's λ and factor when they still exist (the λ grid is the same every run).\n    const points = analysis.meanVariance.points.length;\n    setSelection((current) => ({\n      ...current,\n      lambdaIndex:\n        current.lambdaIndex >= 0 && current.lambdaIndex < points\n          ? current.lambdaIndex\n          : analysis.meanVariance.defaultIndex,\n      factorIndex: Math.min(Math.max(0, current.factorIndex), analysis.factors.names.length - 1),\n    }));\n    return true;\n  } catch (reason) {\n    setError(\n      reason instanceof ApiError ? reason.message : \"The analysis failed. Please try again.\",\n    );\n    return false;\n  } finally {\n    setRunning(false);\n  }\n}, [inputs]);"
+  },
+  "state.loadMeta": {
+    "name": "AnalysisProvider · load the settings",
+    "file": "frontend/src/analysis/AnalysisContext.tsx",
+    "language": "typescript",
+    "startLine": 128,
+    "source": "useEffect(() => {\n  api\n    .meta()\n    .then((loaded) => {\n      setMeta(loaded);\n      setInputs((current) => {\n        if (!current.tickers.length) return defaultInputs(loaded);\n        // A model the server no longer offers (FF3 was removed) falls back to the default.\n        const offered = loaded.factorModels.some((m) => m.id === current.factorModel);\n        return offered ? current : { ...current, factorModel: loaded.defaultFactorModel };\n      });\n    })\n    .catch((reason: unknown) =>\n      setMetaError(reason instanceof ApiError ? reason.message : \"Could not load the settings.\"),\n    );\n}, []);"
+  },
+  "state.signIn": {
+    "name": "AuthProvider · signIn",
+    "file": "frontend/src/auth/AuthContext.tsx",
+    "language": "typescript",
+    "startLine": 95,
+    "source": "signIn: async (email, password) => {\n  const current = ++generation.current;\n  const next = await api.signIn(email, password);\n  if (generation.current === current) apply(next);\n},"
+  },
+  "state.openReviewLink": {
+    "name": "AuthProvider · openReviewLink",
+    "file": "frontend/src/auth/AuthContext.tsx",
+    "language": "typescript",
+    "startLine": 100,
+    "source": "openReviewLink: async (token) => {\n  const current = ++generation.current;\n  const next = await api.openReviewLink(token);\n  if (generation.current === current) apply(next);\n},"
+  },
+  "state.apply": {
+    "name": "AuthProvider · apply",
+    "file": "frontend/src/auth/AuthContext.tsx",
+    "language": "typescript",
+    "startLine": 62,
+    "source": "const apply = useCallback((next: Session | null) => {\n  storeSession(next);\n  setAccessToken(next?.accessToken ?? null);\n  setSession(next);\n  setStatus(next ? \"signedIn\" : \"signedOut\");\n}, []);"
+  },
+  "state.restore": {
+    "name": "AuthProvider · restore the session",
+    "file": "frontend/src/auth/AuthContext.tsx",
+    "language": "typescript",
+    "startLine": 75,
+    "source": "useEffect(() => {\n  setUnauthorizedHandler(signOut);\n  const stored = readStoredSession();\n  if (!stored) {\n    apply(null);\n    return () => setUnauthorizedHandler(null);\n  }\n  const started = generation.current;\n  setAccessToken(stored.accessToken);\n  api\n    .me()\n    .then((user) => generation.current === started && apply({ ...stored, user }))\n    .catch(() => generation.current === started && apply(null));\n  return () => setUnauthorizedHandler(null);\n}, [apply, signOut]);"
+  },
+  "state.readStoredSession": {
+    "name": "readStoredSession",
+    "file": "frontend/src/auth/AuthContext.tsx",
+    "language": "typescript",
+    "startLine": 35,
+    "source": "function readStoredSession(): Session | null {\n  try {\n    const raw = window.localStorage.getItem(STORAGE_KEY);\n    if (!raw) return null;\n    const session = JSON.parse(raw) as Session;\n    return new Date(session.expiresAt).getTime() > Date.now() ? session : null;\n  } catch {\n    return null; // storage unavailable (private mode) or unreadable\n  }\n}"
+  },
+  "client.request": {
+    "name": "request",
+    "file": "frontend/src/api/client.ts",
+    "language": "typescript",
+    "startLine": 55,
+    "source": "async function request<T>(method: \"GET\" | \"POST\", path: string, body?: unknown): Promise<T> {\n  const headers: Record<string, string> = { Accept: \"application/json\" };\n  if (body !== undefined) headers[\"Content-Type\"] = \"application/json\";\n  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;\n\n  let response: Response;\n  try {\n    response = await fetch(`${BASE_URL}${path}`, {\n      method,\n      headers,\n      body: body === undefined ? undefined : JSON.stringify(body),\n    });\n  } catch {\n    throw new ApiError(0, \"Cannot reach the server. Check your connection and try again.\");\n  }\n\n  const payload: unknown = await response.json().catch(() => null);\n  if (!response.ok) {\n    if (response.status === 401 && accessToken) onUnauthorized?.();\n    throw new ApiError(response.status, errorMessage(payload, response.status));\n  }\n  return payload as T;\n}"
+  },
+  "client.analyse": {
+    "name": "api.analyse",
+    "file": "frontend/src/api/client.ts",
+    "language": "typescript",
+    "startLine": 85,
+    "source": "analyse: (body: AnalysisRequest) => request<Analysis>(\"POST\", \"/api/analysis\", body),"
+  },
+  "client.signIn": {
+    "name": "api.signIn",
+    "file": "frontend/src/api/client.ts",
+    "language": "typescript",
+    "startLine": 80,
+    "source": "signIn: (email: string, password: string) =>\n  request<Session>(\"POST\", \"/api/auth/sign-in\", { email, password }),"
+  },
+  "client.openReviewLink": {
+    "name": "api.openReviewLink",
+    "file": "frontend/src/api/client.ts",
+    "language": "typescript",
+    "startLine": 82,
+    "source": "openReviewLink: (token: string) => request<Session>(\"POST\", \"/api/auth/review\", { token }),"
+  },
+  "client.me": {
+    "name": "api.me",
+    "file": "frontend/src/api/client.ts",
+    "language": "typescript",
+    "startLine": 83,
+    "source": "me: () => request<User>(\"GET\", \"/api/auth/me\"),"
+  },
+  "client.meta": {
+    "name": "api.meta",
+    "file": "frontend/src/api/client.ts",
+    "language": "typescript",
+    "startLine": 84,
+    "source": "meta: () => request<Meta>(\"GET\", \"/api/meta\"),"
+  },
+  "client.source": {
+    "name": "api.source",
+    "file": "frontend/src/api/client.ts",
+    "language": "typescript",
+    "startLine": 87,
+    "source": "source: (topic: CodeTopic) => request<SourceCode>(\"GET\", `/api/source/${topic}`),"
+  },
+  "router.analysisPrefix": {
+    "name": "router",
+    "file": "backend/portfolio_api/routers/analysis.py",
+    "language": "python",
+    "startLine": 14,
+    "source": "router = APIRouter(prefix=\"/api/analysis\", tags=[\"analysis\"])"
+  },
+  "router.analyse": {
+    "name": "analyse",
+    "file": "backend/portfolio_api/routers/analysis.py",
+    "language": "python",
+    "startLine": 17,
+    "source": "@router.post(\"\", response_model=AnalysisOut)\ndef analyse(\n    body: AnalysisRequest,\n    request: Request,\n    user: CurrentUser,\n    session: SessionDep,\n    store: PriceStoreDep,\n    settings: SettingsDep,\n) -> AnalysisOut:\n    \"\"\"Build all three portfolios for the chosen stocks and period.\"\"\"\n    if len(body.tickers) > settings.max_tickers:\n        raise HTTPException(\n            status.HTTP_422_UNPROCESSABLE_CONTENT, f\"Choose at most {settings.max_tickers} stocks.\"\n        )\n    result = run_analysis(body, store, request.app.state.price_source)\n\n    run = AnalysisRun(\n        user_id=user.id,\n        tickers=result.sample.tickers,\n        start=result.sample.start,\n        end=result.sample.end,\n        factor_model=body.factor_model,\n        days=result.sample.days,\n        summary={\n            \"gmvp_volatility\": result.gmvp.metrics.volatility,\n            \"gmvp_expected_return\": result.gmvp.metrics.expected_return,\n        },\n    )\n    session.add(run)\n    session.flush()  # assigns run.id\n    record_event(\n        session, \"analysis_run\", user, {\"run_id\": run.id, \"tickers\": result.sample.tickers}, request\n    )\n    return result.model_copy(update={\"run_id\": run.id})"
+  },
+  "router.authPrefix": {
+    "name": "router",
+    "file": "backend/portfolio_api/routers/auth.py",
+    "language": "python",
+    "startLine": 24,
+    "source": "router = APIRouter(prefix=\"/api/auth\", tags=[\"authentication\"])"
+  },
+  "router.signIn": {
+    "name": "sign_in",
+    "file": "backend/portfolio_api/routers/auth.py",
+    "language": "python",
+    "startLine": 39,
+    "source": "@router.post(\"/sign-in\", response_model=SessionOut)\ndef sign_in(\n    body: SignInRequest, request: Request, session: SessionDep, settings: SettingsDep\n) -> SessionOut:\n    \"\"\"Sign in with a username (or email address) and password; case does not matter.\"\"\"\n    email = body.email.strip().lower()\n    user = session.scalar(select(User).where(User.email == email))\n    if user is None or not verify_password(body.password, user.password_hash):\n        if user is None:\n            verify_password(body.password, _TIMING_DECOY_HASH)\n        record_event(session, \"sign_in_failed\", None, {\"email\": email}, request)\n        session.commit()  # keep the audit event even though the request fails\n        raise HTTPException(status.HTTP_401_UNAUTHORIZED, \"Username or password is incorrect.\")\n    record_event(session, \"sign_in\", user, request=request)\n    return _open_session(user, settings)"
+  },
+  "router.openSession": {
+    "name": "_open_session",
+    "file": "backend/portfolio_api/routers/auth.py",
+    "language": "python",
+    "startLine": 31,
+    "source": "def _open_session(user: User, settings: Settings) -> SessionOut:\n    token, expires_at = create_access_token(\n        user.id, user.role, settings.secret_key, settings.access_token_hours\n    )\n    user.last_sign_in_at = datetime.now(UTC)\n    return SessionOut(access_token=token, expires_at=expires_at, user=UserOut.model_validate(user))"
+  },
+  "router.openReviewLink": {
+    "name": "open_review_link",
+    "file": "backend/portfolio_api/routers/auth.py",
+    "language": "python",
+    "startLine": 56,
+    "source": "@router.post(\"/review\", response_model=SessionOut)\ndef open_review_link(\n    body: ReviewLinkRequest, request: Request, session: SessionDep, settings: SettingsDep\n) -> SessionOut:\n    \"\"\"Exchange a reviewer link for a session with the ``reviewer`` role.\"\"\"\n    try:\n        claims = decode_token(body.token, settings.secret_key, \"review\")\n    except TokenError as exc:\n        record_event(session, \"review_link_rejected\", None, {\"reason\": str(exc)}, request)\n        session.commit()  # keep the audit event even though the request fails\n        raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc\n\n    name = str(claims.get(\"name\") or \"Reviewer\")\n    email = str(claims.get(\"email\") or \"\").strip().lower()\n    if not email:  # links without an email get a stable placeholder address per reviewer name\n        email = f\"{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}@reviewers.local\"\n    user = session.scalar(select(User).where(User.email == email))\n    if user is None:\n        user = User(email=email, name=name, role=\"reviewer\")\n        session.add(user)\n        session.flush()  # assigns user.id\n    record_event(session, \"review_link_used\", user, request=request)\n    return _open_session(user, settings)"
+  },
+  "router.whoAmI": {
+    "name": "who_am_i",
+    "file": "backend/portfolio_api/routers/auth.py",
+    "language": "python",
+    "startLine": 81,
+    "source": "@router.get(\"/me\", response_model=UserOut)\ndef who_am_i(user: CurrentUser) -> UserOut:\n    \"\"\"The signed-in user (the interface calls this to restore a session).\"\"\"\n    return UserOut.model_validate(user)"
+  },
+  "router.systemPrefix": {
+    "name": "router",
+    "file": "backend/portfolio_api/routers/system.py",
+    "language": "python",
+    "startLine": 13,
+    "source": "router = APIRouter(prefix=\"/api\", tags=[\"system\"])"
+  },
+  "router.meta": {
+    "name": "meta",
+    "file": "backend/portfolio_api/routers/system.py",
+    "language": "python",
+    "startLine": 23,
+    "source": "@router.get(\"/meta\", response_model=MetaOut, dependencies=[Depends(get_current_user)])\ndef meta(settings: SettingsDep) -> MetaOut:\n    \"\"\"Defaults, factor models and limits, so the interface never hard-codes them.\"\"\"\n    models = []\n    for model_id, factor_names in pl.FACTOR_MODELS.items():\n        table = pl.load_factors(model_id)\n        factors = [FactorOut(id=f, description=pl.FACTOR_DESCRIPTIONS[f]) for f in factor_names]\n        models.append(\n            FactorModelOut(\n                id=model_id,\n                name=pl.FACTOR_MODEL_NAMES[model_id],\n                factors=factors,\n                data_start=table.index.min().date(),\n                data_end=table.index.max().date(),\n            )\n        )\n    return MetaOut(\n        default_tickers=pl.DEFAULT_TICKERS,\n        default_start=pl.DEFAULT_START,\n        default_end=pl.DEFAULT_END,\n        default_risk_aversion=pl.DEFAULT_RISK_AVERSION,\n        default_factor_model=pl.DEFAULT_FACTOR_MODEL,\n        factor_models=models,\n        limits=LimitsOut(\n            min_tickers=pl.MIN_TICKERS,\n            max_tickers=settings.max_tickers,\n            min_trading_days=pl.MIN_TRADING_DAYS,\n        ),\n        trading_days_per_year=pl.TRADING_DAYS,\n        var_confidence=pl.VAR_CONFIDENCE,\n    )"
+  },
+  "router.sourcePrefix": {
+    "name": "router",
+    "file": "backend/portfolio_api/routers/source.py",
+    "language": "python",
+    "startLine": 11,
+    "source": "router = APIRouter(prefix=\"/api/source\", tags=[\"source\"], dependencies=[Depends(get_current_user)])"
+  },
+  "router.source": {
+    "name": "source",
+    "file": "backend/portfolio_api/routers/source.py",
+    "language": "python",
+    "startLine": 14,
+    "source": "@router.get(\"/{topic}\", response_model=CodeOut)\ndef source(topic: str) -> CodeOut:\n    \"\"\"The functions that compute one step, exactly as they run on this server.\"\"\"\n    if topic not in TOPICS:\n        raise HTTPException(\n            status.HTTP_404_NOT_FOUND, f\"Unknown topic {topic!r}; use one of {sorted(TOPICS)}.\"\n        )\n    return code_for(topic)"
+  },
+  "source.codeFor": {
+    "name": "code_for",
+    "file": "backend/portfolio_api/source_code.py",
+    "language": "python",
+    "startLine": 38,
+    "source": "@cache\ndef code_for(topic: str) -> CodeOut:\n    \"\"\"The source of every function of ``topic``, with its file and first line number.\"\"\"\n    blocks = []\n    for function in TOPICS[topic]:\n        lines, first_line = inspect.getsourcelines(function)\n        blocks.append(\n            CodeBlockOut(\n                name=function.__qualname__,\n                file=_repository_path(function.__module__),\n                start_line=first_line,\n                source=textwrap.dedent(\"\".join(lines)),\n            )\n        )\n    return CodeOut(topic=topic, blocks=blocks)"
+  },
+  "deps.getCurrentUser": {
+    "name": "get_current_user",
+    "file": "backend/portfolio_api/dependencies.py",
+    "language": "python",
+    "startLine": 45,
+    "source": "def get_current_user(credentials: _BearerDep, session: SessionDep, settings: SettingsDep) -> User:\n    \"\"\"The signed-in user. Every protected endpoint depends on this.\"\"\"\n    if credentials is None:\n        raise HTTPException(\n            status.HTTP_401_UNAUTHORIZED, \"Please sign in.\", headers={\"WWW-Authenticate\": \"Bearer\"}\n        )\n    try:\n        claims = decode_token(credentials.credentials, settings.secret_key, \"access\")\n    except TokenError as exc:\n        raise HTTPException(\n            status.HTTP_401_UNAUTHORIZED, str(exc), headers={\"WWW-Authenticate\": \"Bearer\"}\n        ) from exc\n    user = session.get(User, int(claims[\"sub\"]))\n    if user is None:\n        raise HTTPException(status.HTTP_401_UNAUTHORIZED, \"This account no longer exists.\")\n    return user"
+  },
+  "security.decodeToken": {
+    "name": "decode_token",
+    "file": "backend/portfolio_api/security.py",
+    "language": "python",
+    "startLine": 73,
+    "source": "def decode_token(token: str, secret: str, kind: TokenKind) -> dict[str, Any]:\n    \"\"\"The claims of a valid token of the expected kind.\n\n    Raises:\n        TokenError: the token is invalid, expired, or of another kind.\n    \"\"\"\n    try:\n        claims = jwt.decode(token, secret, algorithms=[ALGORITHM])\n    except jwt.ExpiredSignatureError as exc:\n        raise TokenError(\"This link or session has expired.\") from exc\n    except jwt.InvalidTokenError as exc:\n        raise TokenError(\"This link or session is not valid.\") from exc\n    if claims.get(\"type\") != kind:\n        raise TokenError(\"This link or session is not valid.\")\n    return claims"
+  },
+  "security.verifyPassword": {
+    "name": "verify_password",
+    "file": "backend/portfolio_api/security.py",
+    "language": "python",
+    "startLine": 36,
+    "source": "def verify_password(password: str, password_hash: str | None) -> bool:\n    \"\"\"True if ``password`` matches the stored hash. Accounts without a password never match.\"\"\"\n    if not password_hash:\n        return False\n    try:\n        return bcrypt.checkpw(password.encode(\"utf-8\"), password_hash.encode(\"ascii\"))\n    except ValueError:  # malformed hash, or a password longer than bcrypt accepts\n        return False"
+  },
+  "security.createAccessToken": {
+    "name": "create_access_token",
+    "file": "backend/portfolio_api/security.py",
+    "language": "python",
+    "startLine": 61,
+    "source": "def create_access_token(user_id: int, role: str, secret: str, hours: int) -> tuple[str, datetime]:\n    \"\"\"An access token for a signed-in user, and the moment it expires.\"\"\"\n    lifetime = timedelta(hours=hours)\n    token = _encode({\"sub\": str(user_id), \"role\": role}, \"access\", lifetime, secret)\n    return token, datetime.now(UTC) + lifetime"
+  },
+  "audit.recordEvent": {
+    "name": "record_event",
+    "file": "backend/portfolio_api/audit.py",
+    "language": "python",
+    "startLine": 17,
+    "source": "def record_event(\n    session: Session,\n    action: str,\n    user: User | None = None,\n    detail: dict[str, Any] | None = None,\n    request: Request | None = None,\n) -> None:\n    \"\"\"Add an audit event to the current transaction.\n\n    Args:\n        session: the request's database session (committed with the request).\n        action: what happened, e.g. ``\"sign_in\"``, ``\"sign_in_failed\"``, ``\"analysis_run\"``.\n        user: who did it, if known.\n        detail: small JSON-serialisable context (never passwords or tokens).\n        request: the HTTP request, for the client's IP address.\n    \"\"\"\n    ip_address = request.client.host if request is not None and request.client else None\n    session.add(\n        AuditEvent(\n            user_id=user.id if user else None,\n            action=action,\n            detail=detail or {},\n            ip_address=ip_address,\n        )\n    )"
+  },
+  "db.sessionScope": {
+    "name": "session_scope",
+    "file": "backend/portfolio_api/database.py",
+    "language": "python",
+    "startLine": 57,
+    "source": "def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:\n    \"\"\"One session per request: committed on success, rolled back on error, always closed.\"\"\"\n    session = factory()\n    try:\n        yield session\n        session.commit()\n    except Exception:\n        session.rollback()\n        raise\n    finally:\n        session.close()"
+  },
+  "models.User": {
+    "name": "User",
+    "file": "backend/portfolio_api/models.py",
+    "language": "python",
+    "startLine": 23,
+    "source": "class User(Base):\n    \"\"\"Someone who may sign in.\n\n    Roles: ``analyst`` (team member), ``reviewer`` (professor, TA), ``admin``.\n    \"\"\"\n\n    __tablename__ = \"users\"\n\n    id: Mapped[int] = mapped_column(Integer, primary_key=True)\n    email: Mapped[str] = mapped_column(String(320), unique=True, index=True)\n    name: Mapped[str] = mapped_column(String(200))\n    role: Mapped[str] = mapped_column(String(20), default=\"analyst\")\n    # Reviewers sign in with a link and have no password.\n    password_hash: Mapped[str | None] = mapped_column(String(100), nullable=True)\n    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)\n    last_sign_in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)"
+  },
+  "models.PriceRecord": {
+    "name": "PriceRecord",
+    "file": "backend/portfolio_api/models.py",
+    "language": "python",
+    "startLine": 41,
+    "source": "class PriceRecord(Base):\n    \"\"\"One adjusted close price. The (ticker, date) pair is the primary key.\"\"\"\n\n    __tablename__ = \"prices\"\n\n    ticker: Mapped[str] = mapped_column(String(20), primary_key=True)\n    date: Mapped[date] = mapped_column(Date, primary_key=True)\n    adj_close: Mapped[float] = mapped_column(Float)"
+  },
+  "models.AnalysisRun": {
+    "name": "AnalysisRun",
+    "file": "backend/portfolio_api/models.py",
+    "language": "python",
+    "startLine": 51,
+    "source": "class AnalysisRun(Base):\n    \"\"\"One analysis request: what was asked, and the headline answer.\"\"\"\n\n    __tablename__ = \"analysis_runs\"\n\n    id: Mapped[int] = mapped_column(Integer, primary_key=True)\n    user_id: Mapped[int] = mapped_column(ForeignKey(\"users.id\"), index=True)\n    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)\n    tickers: Mapped[list] = mapped_column(JSON)\n    start: Mapped[date] = mapped_column(Date)\n    end: Mapped[date] = mapped_column(Date)\n    factor_model: Mapped[str] = mapped_column(String(10))\n    days: Mapped[int] = mapped_column(Integer)\n    summary: Mapped[dict] = mapped_column(JSON)"
+  },
+  "models.AuditEvent": {
+    "name": "AuditEvent",
+    "file": "backend/portfolio_api/models.py",
+    "language": "python",
+    "startLine": 67,
+    "source": "class AuditEvent(Base):\n    \"\"\"An entry in the audit trail.\"\"\"\n\n    __tablename__ = \"audit_events\"\n\n    id: Mapped[int] = mapped_column(Integer, primary_key=True)\n    created_at: Mapped[datetime] = mapped_column(\n        DateTime(timezone=True), default=utc_now, index=True\n    )\n    user_id: Mapped[int | None] = mapped_column(ForeignKey(\"users.id\"), nullable=True)\n    action: Mapped[str] = mapped_column(String(50), index=True)\n    detail: Mapped[dict] = mapped_column(JSON, default=dict)\n    ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)"
+  },
+  "service.runAnalysis": {
+    "name": "run_analysis",
+    "file": "backend/portfolio_api/analysis.py",
+    "language": "python",
+    "startLine": 58,
+    "source": "def run_analysis(\n    request: AnalysisRequest,\n    store: PriceStore,\n    source: PriceSource = pl.download_adjusted_close,\n    today: pd.Timestamp | None = None,\n) -> AnalysisOut:\n    \"\"\"Data → estimates → the three portfolios → explainable response.\n\n    Raises:\n        PortfolioInputError: the request cannot produce meaningful portfolios (the message\n            says why and how to fix it).\n    \"\"\"\n    # 1. Data: aligned daily simple returns of adjusted close prices.\n    sample = pl.fetch_returns(request.tickers, request.start, request.end, store, source, today)\n\n    # 2. Estimates: μ and Σ from simple returns; B from raw log returns (the professor's way).\n    estimates = _estimate(sample, request.factor_model)\n\n    # 3. The three portfolios, each with the checks that verify it.\n    mu, Sigma = estimates.mu, estimates.Sigma\n    random_means, random_variances = pl.random_portfolios(mu, Sigma, count=RANDOM_PORTFOLIOS)\n    gmvp = _gmvp(estimates, random_variances)\n    mean_variance = _mean_variance(estimates)\n    min_norm = _min_norm(estimates)\n    equal_weight = _equal_weight(estimates)\n\n    # 4. The response: every number the interface shows, explained and verified.\n    return AnalysisOut(\n        sample=_sample_out(sample),\n        notices=[\n            NoticeOut(code=n.code, message=n.message, level=n.level) for n in estimates.notices\n        ],\n        assets=_assets(estimates),\n        growth=_growth(sample),\n        estimates=_estimates_out(estimates),\n        factors=_factors_out(estimates, request.factor_model),\n        gmvp=gmvp,\n        mean_variance=mean_variance,\n        min_norm=min_norm,\n        equal_weight=equal_weight,\n        random_portfolios=_risk_return_points(random_means, random_variances),\n    )"
+  },
+  "service.estimate": {
+    "name": "_estimate",
+    "file": "backend/portfolio_api/analysis.py",
+    "language": "python",
+    "startLine": 142,
+    "source": "def _estimate(sample: pl.ReturnsSample, factor_model: str) -> _Estimates:\n    mu, Sigma = pl.estimate_moments(sample.returns)\n    diagnostics = pl.covariance_diagnostics(Sigma)\n    loadings, factor_notices = pl.estimate_factor_loadings(sample.returns, factor_model)\n    notices = [*sample.notices, *factor_notices]\n    if diagnostics.notice is not None:\n        notices.append(diagnostics.notice)\n    return _Estimates(sample.returns, mu, Sigma, diagnostics, loadings, notices)"
+  },
+  "service.gmvp": {
+    "name": "_gmvp",
+    "file": "backend/portfolio_api/analysis.py",
+    "language": "python",
+    "startLine": 155,
+    "source": "def _gmvp(estimates: _Estimates, random_variances: np.ndarray) -> GmvpOut:\n    solution = pl.gmvp_solution(estimates.Sigma)\n    w = solution.weights\n    return GmvpOut(\n        raw_weights=solution.raw.tolist(),\n        total=solution.total,\n        **estimates.portfolio(w, _gmvp_checks(w, estimates.Sigma, random_variances)),\n    )"
+  },
+  "service.meanVariance": {
+    "name": "_mean_variance",
+    "file": "backend/portfolio_api/analysis.py",
+    "language": "python",
+    "startLine": 165,
+    "source": "def _mean_variance(estimates: _Estimates) -> MeanVarianceOut:\n    mu, Sigma = estimates.mu, estimates.Sigma\n    family = pl.mean_variance_family(mu, Sigma)\n    lambdas = pl.risk_aversion_grid()\n    points = []\n    for lam in lambdas:\n        w = family.weights(lam)\n        checks = _mean_variance_checks(w, lam, family, mu, Sigma)\n        points.append(\n            MeanVariancePointOut(\n                risk_aversion=float(lam),\n                gamma=family.gamma(lam),\n                **estimates.portfolio(w, checks),\n            )\n        )\n    return MeanVarianceOut(\n        points=points,\n        default_index=int(np.argmin(np.abs(np.log(lambdas / DEFAULT_RISK_AVERSION)))),\n        tilt=family.tilt.tolist(),\n        A=family.A,\n        C=family.C,\n    )"
+  },
+  "service.minNorm": {
+    "name": "_min_norm",
+    "file": "backend/portfolio_api/analysis.py",
+    "language": "python",
+    "startLine": 189,
+    "source": "def _min_norm(estimates: _Estimates) -> list[MinNormOut]:\n    \"\"\"One Minimum-Norm portfolio per factor, so the interface can switch targets instantly.\"\"\"\n    B = estimates.loadings.B\n    portfolios = []\n    for k, factor in enumerate(estimates.loadings.factors):\n        solution = pl.min_norm_solution(B, k)\n        w = solution.weights\n        portfolios.append(\n            MinNormOut(\n                factor=factor,\n                factor_index=k,\n                gram=solution.gram.tolist(),\n                multipliers=solution.multipliers.tolist(),\n                **estimates.portfolio(w, _min_norm_checks(w, B, k, factor)),\n            )\n        )\n    return portfolios"
+  },
+  "service.metrics": {
+    "name": "_Estimates.metrics",
+    "file": "backend/portfolio_api/analysis.py",
+    "language": "python",
+    "startLine": 116,
+    "source": "def metrics(self, w: np.ndarray) -> MetricsOut:\n    m = pl.portfolio_metrics(w, self.returns, self.mu, self.Sigma, self.loadings.rf_daily)\n    return MetricsOut(\n        expected_return=m.expected_return,\n        volatility=m.volatility,\n        sharpe_ratio=m.sharpe_ratio if np.isfinite(m.sharpe_ratio) else None,\n        value_at_risk=m.value_at_risk,\n        expected_shortfall=m.expected_shortfall,\n        max_drawdown=m.max_drawdown,\n        gross_leverage=m.gross_leverage,\n        net_exposure=m.net_exposure,\n        short_positions=m.short_positions,\n        confidence=m.confidence,\n    )"
+  },
+  "engine.fetchReturns": {
+    "name": "fetch_returns",
+    "file": "src/portfolio_lib/returns.py",
+    "language": "python",
+    "startLine": 200,
+    "source": "def fetch_returns(\n    tickers: str | Iterable[str],\n    start,\n    end,\n    store: PriceStore,\n    source: PriceSource = download_adjusted_close,\n    today: pd.Timestamp | None = None,\n) -> ReturnsSample:\n    \"\"\"Daily simple returns of adjusted close prices for ``tickers`` over [start, end].\n\n    Args:\n        tickers: ticker symbols (cleaned: stripped, upper-cased, de-duplicated).\n        start, end: first and last date, both inclusive (anything ``pd.Timestamp`` accepts).\n        store: where prices are cached between requests.\n        source: where missing prices are downloaded from (Yahoo Finance by default).\n        today: the current date; injectable for tests. Defaults to today's date.\n\n    Returns:\n        ReturnsSample with the aligned returns and any notices for the user.\n\n    Raises:\n        PortfolioInputError: no usable tickers, bad dates, fewer than 2 stocks or 60 days,\n            or no more days than stocks.\n    \"\"\"\n    today = (today or pd.Timestamp.today()).normalize()\n    requested, start_ts, end_ts, end_eff = _validate_request(tickers, start, end, today)\n    notices: list[Notice] = []\n    if end_ts > today:\n        notices.append(\n            Notice(\n                \"end_capped\", f\"The end date is in the future; data runs to {today.date()}.\", \"info\"\n            )\n        )\n\n    prices, invalid = _refresh_missing(store, source, requested, start_ts, end_eff)\n    if invalid:\n        notices.append(\n            Notice(\n                \"tickers_dropped\",\n                f\"No price data returned for {invalid} (invalid ticker, delisted, or no data in \"\n                f\"range); dropped.\",\n            )\n        )\n    valid = [t for t in requested if t not in invalid]\n    if not valid:\n        raise PortfolioInputError(f\"None of the requested tickers returned data: {requested}.\")\n\n    window, returns, no_data = _align_and_convert(prices, valid, start_ts, end_ts, notices)\n    _check_sample_size(returns, start_ts, end_ts)\n    returns.index.name = \"Date\"\n    return ReturnsSample(\n        returns=returns,\n        requested=requested,\n        dropped=invalid + no_data,\n        notices=notices,\n        prices=window,\n    )"
+  },
+  "engine.refreshMissing": {
+    "name": "_refresh_missing",
+    "file": "src/portfolio_lib/returns.py",
+    "language": "python",
+    "startLine": 103,
+    "source": "def _refresh_missing(\n    store: PriceStore,\n    source: PriceSource,\n    tickers: list[str],\n    start: pd.Timestamp,\n    end: pd.Timestamp,\n) -> tuple[pd.DataFrame, list[str]]:\n    \"\"\"Steps 2-3: download what the store lacks; return (prices for `tickers`, invalid tickers).\"\"\"\n    stored = store.read(tickers)\n    need = [t for t in tickers if t not in stored.columns or not _covers(stored[t], start, end)]\n    # A ticker whose history starts well after `start` (a recent listing) is never \"covered\",\n    # so it is downloaded again on every request. That is acceptable for this project.\n    if not need:\n        return stored, []\n\n    # Download over the UNION of the request and what is already stored for these tickers,\n    # so a refreshed column is never shorter than the one it replaces.\n    first, last = start, end\n    for ticker in need:\n        if ticker in stored.columns:\n            held = stored[ticker].dropna()\n            if not held.empty:\n                first, last = min(first, held.index[0]), max(last, held.index[-1])\n\n    fresh = source(need, first, last)\n    invalid = [t for t in need if t not in fresh.columns]\n    if not fresh.empty:\n        store.replace(fresh)  # replaces each refreshed ticker's WHOLE history\n        stored = stored.drop(columns=[c for c in fresh.columns if c in stored.columns])\n        stored = stored.join(fresh, how=\"outer\").sort_index()\n    return stored, invalid"
+  },
+  "engine.download": {
+    "name": "download_adjusted_close",
+    "file": "src/portfolio_lib/prices.py",
+    "language": "python",
+    "startLine": 74,
+    "source": "def download_adjusted_close(\n    tickers: Sequence[str], start: str | pd.Timestamp, end: str | pd.Timestamp\n) -> pd.DataFrame:\n    \"\"\"Adjusted close prices for ``tickers``; both ``start`` and ``end`` are inclusive.\n\n    Tickers for which Yahoo returns no data are simply absent from the result (the caller\n    decides how to report them). Returns an empty frame if nothing came back.\n    \"\"\"\n    tickers = list(tickers)\n    start, end = pd.Timestamp(start), pd.Timestamp(end)\n    with _quiet_yfinance(), warnings.catch_warnings():\n        # yfinance leaves its internal sqlite connections to the garbage collector, which emits\n        # \"unclosed database\" ResourceWarnings. They are not about the caller's data, so collect\n        # now (inside this block) and drop them before they reach the user.\n        warnings.simplefilter(\"ignore\", ResourceWarning)\n        raw = yf.download(\n            tickers,\n            start=start.strftime(\"%Y-%m-%d\"),\n            # yfinance treats `end` as EXCLUSIVE -> add a day so `end` itself is included.\n            end=(end + pd.Timedelta(days=1)).strftime(\"%Y-%m-%d\"),\n            auto_adjust=True,  # 'Close' is then the split- and dividend-adjusted price\n            progress=False,\n        )\n        gc.collect()\n    if raw is None or raw.empty:\n        return pd.DataFrame()\n\n    close = raw[\"Close\"]\n    if isinstance(close, pd.Series):  # defensive: single-ticker shape\n        close = close.to_frame(tickers[0])\n    close = close.dropna(axis=1, how=\"all\")  # an invalid ticker comes back as an all-empty column\n    close.index = to_naive_dates(close.index)\n    close.index.name = \"Date\"\n    return close"
+  },
+  "store.read": {
+    "name": "DatabasePriceStore.read",
+    "file": "backend/portfolio_api/price_store.py",
+    "language": "python",
+    "startLine": 33,
+    "source": "def read(self, tickers: Sequence[str]) -> pd.DataFrame:\n    if not tickers:\n        return pd.DataFrame()\n    query = select(PriceRecord.ticker, PriceRecord.date, PriceRecord.adj_close).where(\n        PriceRecord.ticker.in_(list(tickers))\n    )\n    with self._session_factory() as session:\n        rows = session.execute(query).all()\n    if not rows:\n        return pd.DataFrame()\n    long = pd.DataFrame(rows, columns=[\"ticker\", \"date\", \"adj_close\"])\n    wide = long.pivot(index=\"date\", columns=\"ticker\", values=\"adj_close\")\n    wide.index = pd.DatetimeIndex(wide.index, name=\"Date\")\n    wide.columns.name = None\n    return wide[[t for t in tickers if t in wide.columns]].sort_index()"
+  },
+  "store.replace": {
+    "name": "DatabasePriceStore.replace",
+    "file": "backend/portfolio_api/price_store.py",
+    "language": "python",
+    "startLine": 49,
+    "source": "def replace(self, prices: pd.DataFrame) -> None:\n    tickers = list(prices.columns)\n    records = [\n        {\"ticker\": ticker, \"date\": day.date(), \"adj_close\": float(value)}\n        for ticker in tickers\n        for day, value in prices[ticker].items()\n        if np.isfinite(value)\n    ]\n    with self._session_factory() as session:\n        try:\n            # Replace each ticker's WHOLE history (never splice two adjustment bases).\n            session.execute(delete(PriceRecord).where(PriceRecord.ticker.in_(tickers)))\n            if records:\n                session.execute(insert(PriceRecord), records)\n            session.commit()\n        except IntegrityError:\n            # Another request stored the same ticker at the same moment. Its data is just as\n            # fresh, and this request already holds the prices in memory, so nothing is lost.\n            session.rollback()\n            log.info(\"Concurrent price refresh for %s; kept the other request's rows.\", tickers)"
+  },
+  "engine.alignAndConvert": {
+    "name": "_align_and_convert",
+    "file": "src/portfolio_lib/returns.py",
+    "language": "python",
+    "startLine": 136,
+    "source": "def _align_and_convert(\n    prices: pd.DataFrame,\n    valid: list[str],\n    start: pd.Timestamp,\n    end: pd.Timestamp,\n    notices: list[Notice],\n) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:\n    \"\"\"Steps 4-5: slice, drop tickers without prices, align dates, compute simple returns.\n\n    Returns (prices in the window, daily simple returns, tickers removed for lack of prices).\n    \"\"\"\n    window = prices.reindex(columns=valid).loc[start:end]\n    no_data = [t for t in valid if window[t].dropna().empty]\n    if no_data:\n        notices.append(\n            Notice(\n                \"no_prices_in_range\",\n                f\"No prices for {', '.join(no_data)} between {start.date()} and {end.date()}; \"\n                f\"{'it was' if len(no_data) == 1 else 'they were'} removed.\",\n            )\n        )\n        window = window.drop(columns=no_data)\n    if window.shape[1] < MIN_TICKERS:\n        raise PortfolioInputError(\n            f\"At least {MIN_TICKERS} tickers with data are needed; got {list(window.columns)}.\"\n        )\n\n    first_valid = window.apply(pd.Series.first_valid_index)\n    # fill_method=None: a return exists only where BOTH consecutive prices exist, so no multi-day\n    # return is ever manufactured across a gap. dropna() then keeps only fully aligned days.\n    returns = window.pct_change(fill_method=None).dropna()\n\n    late = [t for t in window.columns if first_valid[t] > first_valid.min()]\n    if late and not returns.empty:\n        notices.append(\n            Notice(\n                \"sample_shortened\",\n                f\"The sample starts on {returns.index[0].date()} instead of \"\n                f\"{first_valid.min().date()} because {', '.join(late)} \"\n                f\"{'has' if len(late) == 1 else 'have'} a shorter price history.\",\n            )\n        )\n    return window, returns, no_data"
+  },
+  "engine.checkSampleSize": {
+    "name": "_check_sample_size",
+    "file": "src/portfolio_lib/returns.py",
+    "language": "python",
+    "startLine": 181,
+    "source": "def _check_sample_size(returns: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> None:\n    \"\"\"Step 6: enough days for a usable, invertible covariance matrix.\"\"\"\n    n_days, n_tickers = returns.shape\n    if n_days < MIN_TRADING_DAYS:\n        raise PortfolioInputError(\n            f\"Only {n_days} trading days of returns remain for {n_tickers} ticker(s) in \"\n            f\"[{start.date()}, {end.date()}]; at least {MIN_TRADING_DAYS} are required. \"\n            f\"Widen the date range or remove tickers with short history.\"\n        )\n    if n_days <= n_tickers:\n        raise PortfolioInputError(\n            f\"{n_days} trading days is not greater than the number of tickers ({n_tickers}); \"\n            f\"the covariance matrix would be singular. Use a longer date range or fewer tickers.\"\n        )"
+  },
+  "engine.estimateMoments": {
+    "name": "estimate_moments",
+    "file": "src/portfolio_lib/estimation.py",
+    "language": "python",
+    "startLine": 20,
+    "source": "def estimate_moments(returns: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Sample mean vector and covariance matrix of **daily** returns.\n\n        μ̂_i  = (1/T) Σ_t r_{t,i}                              the average daily return\n        Σ̂_ij = (1/(T−1)) Σ_t (r_{t,i} − μ̂_i)(r_{t,j} − μ̂_j)    how stocks i and j co-move\n\n    Returns ``(mu, Sigma)`` as numpy arrays of shape ``(N,)`` and ``(N, N)``.\n    \"\"\"\n    if not isinstance(returns, pd.DataFrame):\n        raise TypeError(\"returns must be a pandas DataFrame (dates x tickers).\")\n    if returns.isna().any().any():\n        raise PortfolioInputError(\"returns contains NaN values; drop or align them first.\")\n    if len(returns) < 2:\n        raise PortfolioInputError(\"Need at least 2 observations to estimate a covariance matrix.\")\n    mu = returns.mean().to_numpy(dtype=float)  # μ̂: one average per column (stock)\n    Sigma = returns.cov().to_numpy(dtype=float)  # Σ̂: divides by T − 1 (unbiased)\n    return mu, Sigma"
+  },
+  "engine.estimateFactorLoadings": {
+    "name": "estimate_factor_loadings",
+    "file": "src/portfolio_lib/factors.py",
+    "language": "python",
+    "startLine": 241,
+    "source": "def estimate_factor_loadings(\n    returns: pd.DataFrame, model: str = \"ff5\", factors: pd.DataFrame | None = None\n) -> tuple[FactorLoadings, list[Notice]]:\n    \"\"\"Regress every stock's daily log return on the five factors (one OLS per stock).\n\n    Args:\n        returns: daily simple returns, dates × tickers, no missing values.\n        model: ``\"ff5\"``.\n        factors: factor table (decimals, with ``RF``); loaded from ``data/factors`` if omitted.\n\n    Returns:\n        (FactorLoadings, notices). A notice is added when the factor data ends before the sample.\n\n    Raises:\n        PortfolioInputError: fewer than 60 days overlap with the factor data, or the factor\n            returns are linearly dependent.\n    \"\"\"\n    names = list(_factor_names(model))\n    table = load_factors(model) if factors is None else factors\n    stock_returns, factor_table, notices = _overlap_with_factors(returns, table)\n\n    R = log_returns(stock_returns)  # ln(1 + r), RF not subtracted   (T × N)\n    explanatory = factor_table[names]  # f_1 … f_K   (T × K)\n    X = _design_matrix(explanatory)  # [1, f]   (T × K+1)\n    Y = R.to_numpy()\n    coef, residuals = _ols(X, Y)  # row 0 = α, rows 1… = B   (K+1 × N)\n    t_stats = _robust_t_stats(X, residuals, coef)\n\n    loadings = FactorLoadings(\n        model=model,\n        factors=tuple(names),\n        tickers=list(returns.columns),\n        B=coef[1:],\n        alpha=coef[0],\n        t_stats=t_stats[1:],\n        r_squared=_r_squared(Y, residuals),\n        n_obs=len(Y),\n        start=R.index.min(),\n        end=R.index.max(),\n        rf_daily=float(factor_table[\"RF\"].mean()),\n        log_returns=R,\n        factor_returns=explanatory,\n    )\n    return loadings, notices"
+  },
+  "engine.loadFactors": {
+    "name": "load_factors",
+    "file": "src/portfolio_lib/factors.py",
+    "language": "python",
+    "startLine": 113,
+    "source": "def load_factors(model: str = \"ff5\", data_dir: str | Path = FACTOR_DATA_DIR) -> pd.DataFrame:\n    \"\"\"Daily factor returns (decimals) for ``model``, with the risk-free rate in column ``RF``.\"\"\"\n    names = _factor_names(model)\n    table = _load_factors_cached(model, str(data_dir))\n    return table[[*names, \"RF\"]].copy()  # a copy, so callers cannot alter the cached table"
+  },
+  "engine.loadFactorsCached": {
+    "name": "_load_factors_cached",
+    "file": "src/portfolio_lib/factors.py",
+    "language": "python",
+    "startLine": 108,
+    "source": "@lru_cache(maxsize=4)\ndef _load_factors_cached(model: str, data_dir: str) -> pd.DataFrame:\n    return read_french_daily_csv(Path(data_dir) / _FACTOR_FILES[model])"
+  },
+  "engine.readFrenchCsv": {
+    "name": "read_french_daily_csv",
+    "file": "src/portfolio_lib/factors.py",
+    "language": "python",
+    "startLine": 65,
+    "source": "def read_french_daily_csv(path: str | Path) -> pd.DataFrame:\n    \"\"\"Parse a Kenneth French daily CSV into decimals indexed by date.\n\n    The files start with a few lines of text, then a header row (containing ``Mkt-RF``), then\n    one row per day as ``YYYYMMDD, value, ...`` in percent, and may end with a copyright line.\n    \"\"\"\n    lines = Path(path).read_text(encoding=\"utf-8\", errors=\"replace\").splitlines()\n    try:\n        header_at = next(i for i, line in enumerate(lines) if \"Mkt-RF\" in line)\n    except StopIteration:\n        raise PortfolioInputError(f\"{Path(path).name} has no 'Mkt-RF' header row.\") from None\n    columns = [c.strip() for c in lines[header_at].split(\",\")][1:]\n\n    dates: list[str] = []\n    rows: list[list[float]] = []\n    for line in lines[header_at + 1 :]:\n        parts = [p.strip() for p in line.split(\",\")]\n        is_data_row = len(parts) == len(columns) + 1 and len(parts[0]) == 8 and parts[0].isdigit()\n        if not is_data_row:\n            if rows:\n                break  # the table has ended (a blank line or the copyright notice)\n            continue\n        dates.append(parts[0])\n        rows.append([float(value) for value in parts[1:]])\n\n    table = pd.DataFrame(\n        np.array(rows) / 100.0,  # percent -> decimal\n        index=pd.to_datetime(dates, format=\"%Y%m%d\"),\n        columns=columns,\n    )\n    table.index.name = \"Date\"\n    return table"
+  },
+  "engine.randomPortfolios": {
+    "name": "random_portfolios",
+    "file": "src/portfolio_lib/frontier.py",
+    "language": "python",
+    "startLine": 34,
+    "source": "def random_portfolios(\n    mu: np.ndarray, Sigma: np.ndarray, count: int = 600, seed: int = 0\n) -> tuple[np.ndarray, np.ndarray]:\n    \"\"\"Daily expected return and variance of ``count`` random fully invested portfolios.\n\n    Built as in notebook 02: w = (1/N)·1 + d, where d is random noise (with a log-uniform scale\n    per portfolio) projected to sum to zero, so every portfolio still sums to 1.\n    \"\"\"\n    rng = np.random.default_rng(seed)\n    n = len(mu)\n    noise = rng.standard_normal((count, n))\n    low, high = RANDOM_NOISE_SCALE\n    scale = np.exp(rng.uniform(np.log(low), np.log(high), size=count))\n    displacement = scale[:, None] * noise\n    displacement -= displacement.mean(axis=1, keepdims=True)  # project to sum zero\n    weights = 1.0 / n + displacement\n    means = weights @ mu\n    variances = np.einsum(\"ij,jk,ik->i\", weights, Sigma, weights)  # wᵀΣw for each row\n    return means, variances"
+  },
+  "engine.gmvpSolution": {
+    "name": "gmvp_solution",
+    "file": "src/portfolio_lib/portfolios.py",
+    "language": "python",
+    "startLine": 123,
+    "source": "def gmvp_solution(Sigma) -> GmvpSolution:\n    \"\"\"GMVP weights  w = Σ⁻¹1 / (1ᵀΣ⁻¹1), with the intermediate steps.\n\n    Args:\n        Sigma: covariance matrix of daily returns (N×N, N ≥ 2).\n\n    Raises:\n        PortfolioInputError: Σ is not a usable covariance matrix.\n    \"\"\"\n    S = _as_covariance(Sigma, \"GMVP\")\n    x = _solve(S, np.ones(S.shape[0]), \"GMVP\")  # 1. solve Σx = 1\n    total = float(x.sum())  # 2. 1ᵀΣ⁻¹1\n    if not np.isfinite(total) or total == 0.0:\n        raise PortfolioInputError(\"1ᵀΣ⁻¹1 is zero or non-finite; the GMVP is not defined.\")\n    return GmvpSolution(raw=x, total=total, weights=x / total)  # 3. normalise: Σ w = 1"
+  },
+  "engine.meanVarianceFamily": {
+    "name": "mean_variance_family",
+    "file": "src/portfolio_lib/portfolios.py",
+    "language": "python",
+    "startLine": 188,
+    "source": "def mean_variance_family(mu, Sigma) -> MeanVarianceFamily:\n    \"\"\"Solve once for the GMVP and the tilt, from which every w(λ) follows.\n\n    Raises:\n        PortfolioInputError: Σ is not a usable covariance matrix, or μ has the wrong shape.\n    \"\"\"\n    S = _as_covariance(Sigma, \"mean-variance portfolio\")\n    m = _as_vector(mu, S.shape[0], \"mu\")\n    x = _solve(S, np.ones(S.shape[0]), \"mean-variance portfolio\")  # Σ⁻¹1\n    y = _solve(S, m, \"mean-variance portfolio\")  # Σ⁻¹μ\n    A, B, C = float(y.sum()), float(m @ y), float(x.sum())\n    if not np.isfinite(C) or C <= 0.0:\n        raise PortfolioInputError(\n            \"1ᵀΣ⁻¹1 is not positive; the mean-variance portfolio is not defined.\"\n        )\n    D = max(B * C - A * A, 0.0)  # clip a tiny negative value caused by rounding\n    return MeanVarianceFamily(w_gmvp=x / C, tilt=y - (A / C) * x, A=A, B=B, C=C, D=D)"
+  },
+  "engine.mvWeights": {
+    "name": "MeanVarianceFamily.weights",
+    "file": "src/portfolio_lib/portfolios.py",
+    "language": "python",
+    "startLine": 175,
+    "source": "def weights(self, lam: float) -> np.ndarray:\n    \"\"\"w(λ) = (1/λ)·Σ⁻¹(μ − γ1) = w_gmvp + tilt/λ.\"\"\"\n    return self.w_gmvp + self.tilt / _as_risk_aversion(lam)"
+  },
+  "engine.minNormSolution": {
+    "name": "min_norm_solution",
+    "file": "src/portfolio_lib/portfolios.py",
+    "language": "python",
+    "startLine": 248,
+    "source": "def min_norm_solution(B, k: int) -> MinNormSolution:\n    \"\"\"Minimum-norm weights with unit exposure to factor k:  w = Bᵀ(BBᵀ)⁻¹e_k.\n\n    Args:\n        B: factor loadings, shape (K, N); row k is every stock's loading on factor k.\n        k: index of the target factor (0 ≤ k < K).\n\n    Raises:\n        PortfolioInputError: B is malformed, has fewer stocks than factors, or collinear\n            rows, or k is not a valid factor index.\n    \"\"\"\n    B = _as_loadings(B)\n    n_factors = B.shape[0]\n    if isinstance(k, bool) or not isinstance(k, int | np.integer) or not 0 <= k < n_factors:\n        raise PortfolioInputError(\n            f\"Factor index k must be an integer from 0 to {n_factors - 1}, got {k!r}.\"\n        )\n\n    gram = B @ B.T  # 1. BBᵀ  (K×K)\n    if float(np.linalg.cond(gram)) > _SINGULAR_CONDITION:\n        raise PortfolioInputError(\n            \"The stocks' factor loadings are collinear, so no unique Minimum-Norm portfolio \"\n            \"exists. Add stocks with different factor exposures.\"\n        )\n    e_k = np.zeros(n_factors)\n    e_k[k] = 1.0  # the target: exposure 1 to factor k, 0 to the others\n    nu = _solve(gram, e_k, \"Minimum-Norm portfolio\")  # 2. solve (BBᵀ)ν = e_k\n    return MinNormSolution(gram=gram, multipliers=nu, weights=B.T @ nu)  # 3. w = Bᵀν"
+  },
+  "engine.portfolioMetrics": {
+    "name": "portfolio_metrics",
+    "file": "src/portfolio_lib/metrics.py",
+    "language": "python",
+    "startLine": 85,
+    "source": "def portfolio_metrics(\n    weights: np.ndarray,\n    returns: pd.DataFrame,\n    mu: np.ndarray,\n    Sigma: np.ndarray,\n    rf_daily: float = 0.0,\n    confidence: float = VAR_CONFIDENCE,\n) -> PortfolioMetrics:\n    \"\"\"All in-sample measures of one portfolio (see the module docstring for the formulas).\"\"\"\n    w = np.asarray(weights, dtype=float)\n    mean_daily = float(w @ mu)\n    sd_daily = float(np.sqrt(max(float(w @ Sigma @ w), 0.0)))\n    daily = portfolio_daily_returns(w, returns)\n    var, es = historical_var_es(daily, confidence)\n    sharpe = (mean_daily - rf_daily * float(w.sum())) / sd_daily * np.sqrt(TRADING_DAYS)\n    return PortfolioMetrics(\n        expected_return=mean_daily * TRADING_DAYS,\n        volatility=sd_daily * np.sqrt(TRADING_DAYS),\n        sharpe_ratio=float(sharpe) if sd_daily > 0 else float(\"nan\"),\n        value_at_risk=var,\n        expected_shortfall=es,\n        max_drawdown=max_drawdown(daily),\n        gross_leverage=float(np.abs(w).sum()),\n        net_exposure=float(w.sum()),\n        short_positions=int((w < 0).sum()),\n        confidence=confidence,\n    )"
+  }
+}

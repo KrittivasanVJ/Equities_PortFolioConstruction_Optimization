@@ -1,0 +1,30 @@
+/* The Architecture page: wider than a step, so the diagrams have room. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: var(--architecture-max);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.eyebrow {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.title {
+  font-size: var(--text-hero);
+}
+
+.lead {
+  max-width: 78ch;
+  color: var(--color-ink-secondary);
+}

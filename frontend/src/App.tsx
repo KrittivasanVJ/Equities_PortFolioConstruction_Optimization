@@ -4,12 +4,13 @@
  *   /sign-in          team sign-in (public)
  *   /review#<token>   reviewer link for the professor and TA (public)
  *   /step/1 … /step/6 the guided workflow (signed-in users only)
+ *   /architecture     how the application works: its components, every request and its code
  *
  * Steps 3–6 show results. Opened without one (after a reload, or from a bookmark), they rebuild
  * the analysis from the remembered inputs and stay where they are; only if that is impossible
  * do they send the user to step 2, where the reason is shown.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, useParams } from "react-router";
 import { AnalysisProvider, useAnalysis } from "./analysis/AnalysisContext";
 import { RequireAuth } from "./auth/RequireAuth";
@@ -24,6 +25,13 @@ import { EstimatesStep } from "./steps/EstimatesStep";
 import { PeriodStep } from "./steps/PeriodStep";
 import { PortfolioStep } from "./steps/PortfolioStep";
 import { StocksStep } from "./steps/StocksStep";
+
+// The Architecture page carries the code it shows, so it is loaded only when it is opened.
+const ArchitecturePage = lazy(() =>
+  import("./architecture/ArchitecturePage").then((module) => ({
+    default: module.ArchitecturePage,
+  })),
+);
 
 const STEP_PAGES: Record<number, () => ReactNode> = {
   1: StocksStep,
@@ -81,6 +89,14 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/step/1" replace /> },
       { path: "step/:step", element: <StepPage /> },
+      {
+        path: "architecture",
+        element: (
+          <Suspense fallback={<LoadingBar label="Loading the architecture…" />}>
+            <ArchitecturePage />
+          </Suspense>
+        ),
+      },
     ],
   },
   { path: "*", element: <Navigate to="/" replace /> },
