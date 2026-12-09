@@ -3,7 +3,7 @@
 Notation
     N      number of stocks;  K  number of factors
     μ      (N,)  mean daily returns          Σ   (N×N) covariance of daily returns
-    1      (N,)  vector of ones — NOT the identity matrix, as the guideline misprints
+    1      (N,)  vector of ones (not the identity matrix)
     B      (K×N) factor loadings, as the professor writes them: row k holds every stock's
            loading on factor k
     e_k    (K,)  k-th unit vector
@@ -18,15 +18,15 @@ computed by solving the linear system Σx = v with ``np.linalg.solve``.
 2. Mean-Variance Optimal Portfolio
        max  wᵀμ − (λ/2)·wᵀΣw   subject to  wᵀ1 = 1,   0 < λ < ∞
    ⟹   w = (1/λ)·Σ⁻¹(μ − γ1)   with   γ = (A − λ)/C,   A = 1ᵀΣ⁻¹μ,   C = 1ᵀΣ⁻¹1.
-   (The guideline prints γ = ((1/λ)A − 1)/C, which lacks a factor λ: with it the weights sum
-   to 1 only when λ = 1.) Substituting γ gives the decomposition
+   This γ makes the weights sum to 1 for every λ, as the budget constraint requires.
+   Substituting γ gives the decomposition
        w(λ) = w_GMVP + z/λ,   z = Σ⁻¹μ − (A/C)·Σ⁻¹1   (a zero-cost tilt: 1ᵀz = 0).
 
 3. Minimum-Norm Portfolio
        min  wᵀw   subject to  Bw = e_k        ⟹   w = Bᵀ(BBᵀ)⁻¹e_k
-   (The guideline prints the constraint Bᵀw = e_k with the solution Bᵀ(BᵀB)⁻¹e_k, mixing two
-   orientations of B. With B written factors × stocks, as the professor confirmed, the
-   consistent pair is Bw = e_k and Bᵀ(BBᵀ)⁻¹e_k.) It is the smallest portfolio with exposure 1
+   B is written factors × stocks, as the professor writes it, so the constraint reads
+   Bw = e_k and the K×K matrix BBᵀ is the one that is solved (it is invertible when the
+   factor rows of B are not collinear). It is the smallest portfolio with exposure 1
    to factor k and exposure 0 to every other factor. It has no budget constraint, so its
    weights need not sum to 1.
 """

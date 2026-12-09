@@ -868,7 +868,7 @@ export const BLOCKS = {
     explain: {
       summary: "w(λ) = (1/λ)·Σ⁻¹(μ − γ1), written as GMVP + tilt / λ.",
       steps: [
-        "The guideline’s formula, with the corrected γ = (A − λ)/C.",
+        "The guideline’s formula, with γ = (A − λ)/C, which makes the weights add up to 1 for every λ.",
         "As λ grows the tilt fades, and w(λ) approaches the GMVP.",
       ],
     },

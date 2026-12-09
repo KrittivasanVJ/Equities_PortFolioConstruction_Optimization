@@ -120,8 +120,8 @@ After changing a function that the Architecture page shows, refresh its copy wit
 `src/content/architecture/blocks.ts` still describes it.
 
 The tests cover each closed form against a numerical optimiser, the optimality conditions, the
-guideline corrections below, the data pipeline's guards and caching, the factor regressions,
-sign-in, reviewer links and access control.
+data pipeline's guards and caching, the factor regressions, sign-in, reviewer links and access
+control.
 
 ## Deploy
 
@@ -165,26 +165,12 @@ Set an AWS budget alert, and stop the instance and the database after grading.
   decimals), covering 1926 / 1963 to 31 Aug 2026. Later periods use the overlapping days for the
   factor loadings, with a notice.
 
-## Corrections to the project guideline
-
-1. **Minimum-Norm**: the solution is w = B(BᵀB)⁻¹e_k. The printed Bᵀ(BᵀB)⁻¹e_k does not conform
-   for an N×K matrix B. B — not defined in the guideline — is the matrix of Fama-French loadings
-   from Lecture 2 ("Application to Portfolio Construction"). Following the professor's answers
-   to the team (notebook 04), B is written **factors × stocks** (K × N), so the consistent pair
-   is Bw = e_k and **w = Bᵀ(BBᵀ)⁻¹e_k**; each stock's **raw daily log return** ln(1 + r) is
-   regressed, with an intercept, on the **five** Fama-French factors (RF neither subtracted nor
-   a regressor).
-2. **Mean-Variance**: γ = (A − λ)/C with A = 1ᵀΣ⁻¹μ and C = 1ᵀΣ⁻¹1. The printed
-   γ = ((1/λ)A − 1)/C makes the weights sum to 1 only when λ = 1.
-3. "1" in the formulas is the **vector of ones**, not the identity matrix.
-
-Each correction has a test in `tests/test_portfolios.py`, and the interface explains them where
-the formulas are shown.
-
 ## Conventions
 
 Daily simple returns of adjusted prices for μ and Σ (a portfolio's simple return is exactly the
 weighted sum of its stocks'); raw daily log returns for the factor regressions, FF5 only, as the
-professor specified. Estimates are daily and annualised only for display (× 252, × √252). Short selling is allowed. Linear systems are solved with `np.linalg.solve`; no
+professor specified. B is written factors × stocks (K × N), as the professor writes it, so the
+Minimum-Norm portfolio is w = Bᵀ(BBᵀ)⁻¹e_k with Bw = e_k; the Mean-Variance portfolio uses
+γ = (A − λ)/C, with A = 1ᵀΣ⁻¹μ and C = 1ᵀΣ⁻¹1; "1" is the vector of ones. Estimates are daily and annualised only for display (× 252, × √252). Short selling is allowed. Linear systems are solved with `np.linalg.solve`; no
 inverse is formed. No portfolio-optimisation library is used — scipy only cross-checks the closed
 forms in the tests.

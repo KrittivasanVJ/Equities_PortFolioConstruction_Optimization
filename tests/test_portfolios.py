@@ -106,15 +106,15 @@ def test_mean_variance_matches_the_guideline_form_and_an_optimiser(moments):
     assert np.allclose(closed_form, result.x, atol=1e-5)
 
 
-def test_the_guidelines_printed_gamma_breaks_the_budget(moments):
-    """Erratum: γ = ((1/λ)A − 1)/C (as printed) sums to 1 only at λ = 1."""
+def test_the_budget_needs_gamma_a_minus_lambda_over_c(moments):
+    """γ = ((1/λ)A − 1)/C sums to 1 only at λ = 1; the budget needs γ = (A − λ)/C."""
     mu, Sigma = moments
     ones = np.ones(len(mu))
     A = ones @ np.linalg.solve(Sigma, mu)
     C = ones @ np.linalg.solve(Sigma, ones)
     for lam in (2.0, 5.0, 10.0):
-        printed = ((1 / lam) * A - 1) / C
-        w = np.linalg.solve(Sigma, mu - printed * ones) / lam
+        other = ((1 / lam) * A - 1) / C
+        w = np.linalg.solve(Sigma, mu - other * ones) / lam
         assert abs(w.sum() - 1.0) > 1e-3
 
 
@@ -174,8 +174,8 @@ def test_min_norm_is_the_smallest_feasible_portfolio(loadings):
         assert other @ other > w @ w
 
 
-def test_the_guidelines_printed_min_norm_formula_does_not_conform(loadings):
-    """Erratum: the printed Bᵀ(BᵀB)⁻¹e_k mixes two orientations of B, so it is undefined."""
+def test_min_norm_solves_with_b_b_transpose(loadings):
+    """With B as K×N, Bᵀ(BᵀB)⁻¹e_k does not conform (BᵀB is N×N); the solution uses BBᵀ."""
     e_k = np.eye(loadings.shape[0])[0]
     with pytest.raises(ValueError):
         loadings.T @ np.linalg.solve(loadings.T @ loadings, e_k)  # (N×N) solve with a K-vector

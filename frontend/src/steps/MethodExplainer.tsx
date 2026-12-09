@@ -8,7 +8,6 @@ import type { Selection } from "../analysis/AnalysisContext";
 import { METHODS } from "../analysis/selectors";
 import { Formula, Frac, One, Scientific, SigmaInv, T, Where } from "../components/Formula";
 import { Term } from "../components/Help";
-import { Notice } from "../components/Notice";
 import { Panel } from "../components/Panel";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { decimal, multiple, percent, riskAversion } from "../lib/format";
@@ -144,11 +143,6 @@ function MeanVarianceFormula() {
           ],
         ]}
       />
-      <Notice level="info" title="Correction to the guideline">
-        The guideline prints γ = ((1/λ)·A − 1)/C. With that value the weights add up to 100% only
-        when λ = 1, so we use γ = (A − λ)/C, which follows from the budget constraint. The
-        verification below confirms the weights sum to 1 for every λ.
-      </Notice>
     </>
   );
 }
@@ -173,12 +167,6 @@ function MinNormFormula() {
           ],
         ]}
       />
-      <Notice level="info" title="Correction to the guideline">
-        The guideline prints the constraint <T>B</T>w = e<sub>k</sub> with the solution <T>B</T>(
-        <T>B</T>B)<sup>−1</sup>e<sub>k</sub>, which mix two orientations of B, so the matrix sizes
-        do not match. Writing B as factors × stocks, as the professor confirmed, the consistent pair
-        is Bw = e<sub>k</sub> and w = <T>B</T>(B<T>B</T>)<sup>−1</sup>e<sub>k</sub>.
-      </Notice>
     </>
   );
 }

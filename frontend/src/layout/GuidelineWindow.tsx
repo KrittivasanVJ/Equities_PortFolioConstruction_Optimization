@@ -1,6 +1,6 @@
 /**
  * "Guideline": every requirement of the project guideline, where the application meets it,
- * the code that computes it, and the corrections made to the printed formulas.
+ * and the code that computes it.
  */
 import { useId, useRef } from "react";
 import { useNavigate } from "react-router";
@@ -55,12 +55,6 @@ export function GuidelineWindow({ onClose }: { onClose: () => void }) {
               <div className={styles.body}>
                 <p className={styles.requirement}>{item.requirement}</p>
                 <p className={styles.met}>{item.met}</p>
-                {item.correction && (
-                  <p className={styles.correction}>
-                    <strong>Correction. </strong>
-                    {item.correction}
-                  </p>
-                )}
                 <div className={styles.actions}>
                   <Button
                     size="sm"

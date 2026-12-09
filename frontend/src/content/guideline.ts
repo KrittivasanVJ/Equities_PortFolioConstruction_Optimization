@@ -13,8 +13,6 @@ export interface GuidelineItem {
   step: number;
   /** The code window that shows how it is computed, if any. */
   code?: CodeTopic;
-  /** A correction of the printed formula, when the application had to make one. */
-  correction?: string;
 }
 
 export const GUIDELINE_TITLE = "Final Project Guideline: Portfolio Construction";
@@ -41,8 +39,6 @@ export const GUIDELINE: GuidelineItem[] = [
     met: "Solved in closed form as w = Bᵀ(BBᵀ)⁻¹e_k with B written factors × stocks (so the constraint reads Bw = e_k), as the professor confirmed, for any of the five factors. B comes from regressing each stock's raw daily log returns on the five Fama-French factors with an intercept (step 4).",
     step: 5,
     code: "min-norm",
-    correction:
-      "The guideline prints the constraint Bᵀw = e_k with the solution Bᵀ(BᵀB)⁻¹e_k, which mix two orientations of B, so the printed formula's matrix sizes do not match. With B written factors × stocks, as the professor confirmed, the consistent pair is Bw = e_k and w = Bᵀ(BBᵀ)⁻¹e_k; every portfolio is checked to have Bw = e_k.",
   },
   {
     requirement: "GMVP: minimise wᵀΣw subject to wᵀ1 = 1, with w = Σ⁻¹1 / 1ᵀΣ⁻¹1.",
@@ -56,8 +52,6 @@ export const GUIDELINE: GuidelineItem[] = [
     met: "Computed by this formula for every λ, with a slider to choose it.",
     step: 5,
     code: "mean-variance",
-    correction:
-      "The guideline prints γ = ((1/λ)·1ᵀΣ⁻¹μ − 1) / 1ᵀΣ⁻¹1; with it the weights sum to 1 only when λ = 1. Solving the stated problem gives γ = (1ᵀΣ⁻¹μ − λ) / 1ᵀΣ⁻¹1, which the application uses: every portfolio passes the “weights sum to 1” check.",
   },
   {
     requirement: "Calculate Σ upfront for the Minimum-Norm and GMVP portfolios.",
@@ -74,4 +68,4 @@ export const GUIDELINE: GuidelineItem[] = [
 ];
 
 export const GUIDELINE_NOTE =
-  "“1” in the formulas is the vector of ones (the guideline calls it the identity matrix). The factor model is FF5 only, as the professor asked. All figures are in-sample: estimated and evaluated on the same period.";
+  "“1” in the formulas is the vector of ones. The factor model is FF5 only, as the professor asked. All figures are in-sample: estimated and evaluated on the same period.";
