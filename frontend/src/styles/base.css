@@ -70,6 +70,15 @@ table {
   font-variant-numeric: tabular-nums;
 }
 
+/* A return: green for a gain, red for a loss (always alongside its sign). */
+.gain {
+  color: var(--color-gain);
+}
+
+.loss {
+  color: var(--color-loss);
+}
+
 /* Visually hidden but read by screen readers. */
 .visually-hidden {
   position: absolute;

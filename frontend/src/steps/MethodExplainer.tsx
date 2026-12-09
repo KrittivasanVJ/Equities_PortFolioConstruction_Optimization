@@ -2,7 +2,8 @@
  * For the chosen method: the question it answers, its optimisation problem and closed-form
  * solution, and the control the method needs (a factor, or the risk aversion λ).
  */
-import type { Analysis, Method } from "../api/types";
+import { CodeButton } from "../code/CodeButton";
+import type { Analysis, CodeTopic, Method } from "../api/types";
 import type { Selection } from "../analysis/AnalysisContext";
 import { METHODS } from "../analysis/selectors";
 import { Formula, Frac, One, Scientific, SigmaInv, T, Where } from "../components/Formula";
@@ -19,6 +20,12 @@ interface MethodExplainerProps {
   select: (update: Partial<Selection>) => void;
 }
 
+const CODE: Record<Method, CodeTopic> = {
+  minNorm: "min-norm",
+  gmvp: "gmvp",
+  meanVariance: "mean-variance",
+};
+
 const HELP: Record<Method, "minNorm" | "gmvp" | "meanVariance"> = {
   minNorm: "minNorm",
   gmvp: "gmvp",
@@ -32,6 +39,7 @@ export function MethodExplainer({ result, selection, select }: MethodExplainerPr
       title={METHODS[method].name + " Portfolio"}
       help={HELP[method]}
       subtitle={METHODS[method].question}
+      actions={<CodeButton topic={CODE[method]} />}
     >
       <div className={styles.methodHeader}>
         <div className={styles.stack}>
@@ -149,14 +157,14 @@ function MinNormFormula() {
   return (
     <>
       <Formula caption="The smallest portfolio (least sum of squared weights) with exposure 1 to factor k and 0 to the rest.">
-        min <T>w</T>w &nbsp; subject to &nbsp; <T>B</T>w = e<sub>k</sub>
+        min <T>w</T>w &nbsp; subject to &nbsp; Bw = e<sub>k</sub>
       </Formula>
       <Formula caption="Closed-form solution.">
-        w = B (<T>B</T>B)<sup>−1</sup> e<sub>k</sub>
+        w = <T>B</T>(B<T>B</T>)<sup>−1</sup> e<sub>k</sub>
       </Formula>
       <Where
         items={[
-          ["B", "factor loadings, one row per stock and one column per factor (step 4)"],
+          ["B", "factor loadings, one row per factor and one column per stock (step 4)"],
           [
             <>
               e<sub>k</sub>
@@ -166,10 +174,10 @@ function MinNormFormula() {
         ]}
       />
       <Notice level="info" title="Correction to the guideline">
-        The guideline prints w = <T>B</T>(<T>B</T>B)<sup>−1</sup>e<sub>k</sub>, which cannot be
-        computed when there are more stocks than factors (the matrix sizes do not match). The
-        correct solution is w = B(<T>B</T>B)<sup>−1</sup>e<sub>k</sub>. B is defined in Lecture 2 as
-        the matrix of Fama-French loadings.
+        The guideline prints the constraint <T>B</T>w = e<sub>k</sub> with the solution <T>B</T>(
+        <T>B</T>B)<sup>−1</sup>e<sub>k</sub>, which mix two orientations of B, so the matrix sizes
+        do not match. Writing B as factors × stocks, as the professor confirmed, the consistent pair
+        is Bw = e<sub>k</sub> and w = <T>B</T>(B<T>B</T>)<sup>−1</sup>e<sub>k</sub>.
       </Notice>
     </>
   );

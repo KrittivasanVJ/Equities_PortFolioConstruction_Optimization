@@ -1,0 +1,305 @@
+/* Building blocks of the code-window animations. Movement comes from transitions only. */
+
+.scene {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: 100%;
+  animation: sceneIn var(--motion-fast) var(--motion-ease);
+}
+
+@keyframes sceneIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+}
+
+@media (max-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ------------------------------------------------------------------ text */
+.equation,
+.equationMuted {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-label);
+  line-height: 1.4;
+  text-align: center;
+}
+
+.equationMuted {
+  color: var(--color-ink-secondary);
+  font-size: var(--text-md);
+}
+
+/* Sentence case, never upper case: capitalising would turn μ, ν and e_k into Μ, Ν and E_K. */
+.label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  color: var(--color-ink-secondary);
+}
+
+.readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-strong);
+  background: var(--color-surface);
+}
+
+.readoutName {
+  font-size: var(--text-md);
+  color: var(--color-ink-secondary);
+}
+
+.readoutValue {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+}
+
+/* ------------------------------------------------------------------ bars */
+.bars {
+  display: grid;
+  gap: 6px;
+}
+
+.barRow,
+.barRowMuted {
+  display: grid;
+  grid-template-columns: 64px 1fr 88px;
+  align-items: center;
+  gap: var(--space-3);
+  transition: opacity var(--motion-slow) var(--motion-ease);
+}
+
+.barRowMuted {
+  opacity: 0.35;
+}
+
+.barLabel,
+.barLabelAccent {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+}
+
+.barLabelAccent {
+  color: var(--color-accent);
+}
+
+.track {
+  position: relative;
+  height: 20px;
+  background: var(--color-page);
+}
+
+.zero {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-ink);
+}
+
+.bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transition:
+    left var(--motion-slow) var(--motion-ease),
+    width var(--motion-slow) var(--motion-ease),
+    background-color var(--motion-slow) var(--motion-ease);
+}
+
+.positive {
+  background: var(--color-positive);
+}
+
+.negative {
+  background: var(--color-negative);
+}
+
+.gain {
+  background: var(--color-gain-fill);
+}
+
+.loss {
+  background: var(--color-loss-fill);
+}
+
+.barValue {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-label);
+  text-align: right;
+}
+
+/* ------------------------------------------------------------------ matrices */
+.matrix {
+  display: grid;
+  gap: 2px;
+  font-size: var(--text-xs);
+}
+
+.matrixHead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  font-weight: var(--weight-label);
+  color: var(--color-ink-secondary);
+  white-space: nowrap;
+}
+
+.cell,
+.cellLit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-label);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition:
+    background-color var(--motion-slow) var(--motion-ease),
+    outline-color var(--motion-fast) ease;
+}
+
+.cellLit {
+  outline-color: var(--color-ink);
+  outline-width: 3px;
+}
+
+/* ------------------------------------------------------------------ status */
+.passed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-label);
+  color: var(--color-good-text);
+}
+
+.tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: var(--color-good);
+  color: var(--color-surface);
+  font-weight: var(--weight-strong);
+}
+
+/* ------------------------------------------------------------------ plots */
+.plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--color-line);
+}
+
+.axis {
+  stroke: var(--color-ink);
+  stroke-width: 1.5;
+}
+
+.tick {
+  font-size: 12px;
+  fill: var(--color-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.axisLabel {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--color-ink-secondary);
+}
+
+.line,
+.lineAccent {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  transition: stroke-dashoffset 1400ms var(--motion-ease);
+}
+
+.line {
+  stroke: var(--color-line-strong);
+}
+
+.lineAccent {
+  stroke: var(--color-accent);
+}
+
+.point {
+  fill: var(--color-ink);
+  opacity: 0.28;
+  transition: opacity var(--motion-slow) ease;
+}
+
+.marker,
+.markerAccent {
+  stroke: var(--color-surface);
+  stroke-width: 2;
+  transition:
+    cx 120ms linear,
+    cy 120ms linear;
+}
+
+.marker {
+  fill: var(--color-ink);
+}
+
+.markerAccent {
+  fill: var(--color-accent);
+}
+
+.markerLabel {
+  font-size: 13px;
+  font-weight: 700;
+  fill: var(--color-ink);
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene {
+    animation: none;
+  }
+
+  .line,
+  .lineAccent,
+  .marker,
+  .markerAccent {
+    transition: none;
+  }
+
+  .bar,
+  .cell,
+  .cellLit,
+  .barRow,
+  .barRowMuted {
+    transition: none;
+  }
+}

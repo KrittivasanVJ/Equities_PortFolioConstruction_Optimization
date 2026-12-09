@@ -64,7 +64,7 @@ export const GLOSSARY = {
   },
   factorLoading: {
     title: "Factor loading",
-    body: "How strongly a stock reacts to a factor. A market loading of 1.5 means the stock tends to move 1.5% when the market moves 1%. Found by regressing the stock's daily excess return on the factors.",
+    body: "How strongly a stock reacts to a factor. A market loading of 1.5 means the stock tends to move 1.5% when the market moves 1%. Found by regressing the stock's daily log return, ln(1 + r), on the five Fama-French factors with an intercept, as the professor specified.",
   },
   tStat: {
     title: "t-statistic",
@@ -76,7 +76,7 @@ export const GLOSSARY = {
   },
   riskFree: {
     title: "Risk-free rate",
-    body: "The return on one-month US Treasury bills, taken from the Fama-French data. Used for excess returns and for the Sharpe ratio.",
+    body: "The return on one-month US Treasury bills, taken from the Fama-French data. Used for the Sharpe ratio; it is not subtracted in the factor regressions.",
   },
 
   // ------------------------------------------------------------------ portfolios

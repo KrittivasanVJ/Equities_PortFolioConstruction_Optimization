@@ -1,4 +1,5 @@
 /** Step 3 — the data that went in: aligned daily returns from adjusted prices. */
+import { CodeButton } from "../code/CodeButton";
 import { useResult } from "../analysis/AnalysisContext";
 import { GrowthTiles } from "../charts/GrowthTiles";
 import { ChartCard } from "../components/ChartCard";
@@ -11,6 +12,7 @@ import { StatRow, StatTile } from "../components/StatTile";
 import { integer, longDate, multiple, percent } from "../lib/format";
 import { StepFrame } from "../layout/StepFrame";
 import styles from "./steps.module.css";
+import { ReturnValue } from "../components/ReturnValue";
 
 export function DataStep() {
   const result = useResult();
@@ -68,7 +70,7 @@ export function DataStep() {
                 key: "return",
                 header: "Return a year",
                 align: "right",
-                render: (a) => percent(a.expectedReturn),
+                render: (a) => <ReturnValue value={a.expectedReturn} />,
               },
               {
                 key: "vol",
@@ -87,7 +89,11 @@ export function DataStep() {
         }
       />
 
-      <Panel title="From prices to returns" help="dailyReturn">
+      <Panel
+        title="From prices to returns"
+        help="dailyReturn"
+        actions={<CodeButton topic="returns" />}
+      >
         <Formula caption="Simple daily return of each stock, from adjusted close prices.">
           r<sub>t</sub> ={" "}
           <Frac
@@ -106,10 +112,10 @@ export function DataStep() {
         </Formula>
         <p className={`${styles.prose} ${styles.afterFormula}`}>
           We use <Term term="adjustedClose">adjusted close prices</Term> so dividends and splits do
-          not appear as jumps. Simple returns (not log returns) are used because a portfolio's
-          return is then exactly the weighted sum of its stocks' returns. Days on which any stock
-          has no price are removed, so all stocks are measured on the same {integer(sample.days)}{" "}
-          days.
+          not appear as jumps. μ and Σ use simple returns, because a portfolio's return is then
+          exactly the weighted sum of its stocks' returns; the factor regressions use log returns
+          ln(1 + r), as the professor specified. Days on which any stock has no price are removed,
+          so all stocks are measured on the same {integer(sample.days)} days.
         </p>
       </Panel>
     </StepFrame>

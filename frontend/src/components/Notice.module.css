@@ -49,7 +49,7 @@
 }
 
 .critical {
-  background: #fdeeee;
+  background: var(--color-critical-surface);
   border-color: var(--color-critical);
 }
 
@@ -58,7 +58,7 @@
 }
 
 .success {
-  background: #ecf8ee;
+  background: var(--color-good-surface);
   border-color: var(--color-good);
 }
 

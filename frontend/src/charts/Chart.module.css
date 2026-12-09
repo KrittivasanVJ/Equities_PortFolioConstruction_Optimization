@@ -108,5 +108,5 @@
 }
 
 .tooltipLabel {
-  color: #cfcfcf;
+  color: var(--color-inverse-secondary);
 }

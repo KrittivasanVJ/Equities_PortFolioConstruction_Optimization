@@ -12,9 +12,10 @@ import styles from "./Chart.module.css";
 import { ChartTooltip } from "./ChartTooltip";
 import heat from "./CorrelationHeatmap.module.css";
 
-const POSITIVE_POLE = "#1b64be";
-const NEGATIVE_POLE = "#ec4647";
-const NEUTRAL = "#efefef";
+// Theme colours (CSS variables), so the heatmap follows the light or dark theme.
+const POSITIVE_POLE = "var(--color-heat-positive)";
+const NEGATIVE_POLE = "var(--color-negative)";
+const NEUTRAL = "var(--color-neutral)";
 const LABEL_COLUMN = 64;
 const HEADER_ROW = 34;
 
@@ -91,7 +92,7 @@ export function CorrelationHeatmap({ tickers, matrix }: CorrelationHeatmapProps)
                       y={HEADER_ROW + i * cell + cell / 2}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fill={Math.abs(value) > 0.55 ? "#ffffff" : "var(--color-ink)"}
+                      fill={Math.abs(value) > 0.55 ? "var(--color-on-strong)" : "var(--color-ink)"}
                     >
                       {i === j ? "1" : decimal(value)}
                     </text>

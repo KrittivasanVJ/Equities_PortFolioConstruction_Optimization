@@ -9,6 +9,7 @@ import { FrontierChart, type MarkedPoint } from "../charts/FrontierChart";
 import { ChartCard, Legend } from "../components/ChartCard";
 import { DataTable } from "../components/DataTable";
 import { percent, riskAversion, signedDecimal, signedPercent } from "../lib/format";
+import { ReturnValue } from "../components/ReturnValue";
 
 const LONG_SHORT_LEGEND = [
   { label: "Long: bought", color: "var(--color-positive)", shape: "square" as const },
@@ -298,7 +299,7 @@ export function FrontierCard({ result, selection, showSelected }: FrontierCardPr
               key: "return",
               header: "Expected return",
               align: "right",
-              render: (p) => percent(p.expectedReturn),
+              render: (p) => <ReturnValue value={p.expectedReturn} />,
             },
             {
               key: "vol",

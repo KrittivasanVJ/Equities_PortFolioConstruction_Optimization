@@ -2,6 +2,7 @@ import type { Metrics } from "../api/types";
 import { decimal, multiple, percent } from "../lib/format";
 import { Term } from "./Help";
 import { StatRow, StatTile } from "./StatTile";
+import { ReturnValue } from "./ReturnValue";
 
 /** The eight headline measures of one portfolio, each with its definition on hover. */
 export function MetricsRow({ metrics }: { metrics: Metrics }) {
@@ -10,7 +11,7 @@ export function MetricsRow({ metrics }: { metrics: Metrics }) {
     <StatRow>
       <StatTile
         label={<Term term="expectedReturn">Expected return</Term>}
-        value={percent(metrics.expectedReturn)}
+        value={<ReturnValue value={metrics.expectedReturn} />}
         caption="per year, in-sample"
       />
       <StatTile

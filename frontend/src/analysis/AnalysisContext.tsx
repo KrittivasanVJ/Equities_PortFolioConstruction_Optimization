@@ -108,7 +108,7 @@ function sameInputs(a: Inputs, b: Inputs): boolean {
   );
 }
 
-const EMPTY_INPUTS: Inputs = { tickers: [], start: "", end: "", factorModel: "ff3" };
+const EMPTY_INPUTS: Inputs = { tickers: [], start: "", end: "", factorModel: "ff5" };
 
 export function AnalysisProvider({ children }: { children: ReactNode }) {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -130,7 +130,12 @@ export function AnalysisProvider({ children }: { children: ReactNode }) {
       .meta()
       .then((loaded) => {
         setMeta(loaded);
-        setInputs((current) => (current.tickers.length ? current : defaultInputs(loaded)));
+        setInputs((current) => {
+          if (!current.tickers.length) return defaultInputs(loaded);
+          // A model the server no longer offers (FF3 was removed) falls back to the default.
+          const offered = loaded.factorModels.some((m) => m.id === current.factorModel);
+          return offered ? current : { ...current, factorModel: loaded.defaultFactorModel };
+        });
       })
       .catch((reason: unknown) =>
         setMetaError(reason instanceof ApiError ? reason.message : "Could not load the settings."),

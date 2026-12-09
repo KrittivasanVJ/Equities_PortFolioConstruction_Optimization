@@ -1,4 +1,5 @@
 /** Step 5 — build one portfolio: choose the method, read its formula, see and verify the result. */
+import { CodeButton } from "../code/CodeButton";
 import { useAnalysis, useResult } from "../analysis/AnalysisContext";
 import { METHOD_ORDER, METHODS, selectedPortfolio } from "../analysis/selectors";
 import type { Method } from "../api/types";
@@ -43,6 +44,7 @@ export function PortfolioStep() {
         <Panel
           title="Verification"
           subtitle="Each check tests a property the formula guarantees, on the actual numbers."
+          actions={<CodeButton topic="checks" label="How" />}
         >
           <CheckList checks={portfolio.checks} heading="This portfolio" />
         </Panel>

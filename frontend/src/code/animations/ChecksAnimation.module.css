@@ -1,0 +1,56 @@
+.check {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border);
+  background: var(--color-surface);
+}
+
+.name {
+  font-weight: var(--weight-label);
+}
+
+/* A log scale from 1 (left) to 10⁻¹⁸ (right); the shaded band is double-precision rounding. */
+.scale {
+  position: relative;
+  height: 22px;
+  background: var(--color-page);
+  border: var(--border);
+}
+
+.precision {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% * 14 / 18);
+  right: 0;
+  background: color-mix(in srgb, var(--color-good) 18%, var(--color-surface));
+}
+
+.marker {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--color-ink);
+  transition: left 1200ms var(--motion-ease);
+}
+
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--text-xs);
+  color: var(--color-ink-secondary);
+}
+
+.detail {
+  font-size: var(--text-sm);
+  color: var(--color-ink-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marker {
+    transition: none;
+  }
+}

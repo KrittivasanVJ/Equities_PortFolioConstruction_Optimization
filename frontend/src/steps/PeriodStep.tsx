@@ -1,13 +1,12 @@
 /** Step 2 — choose the history window and the factor model, then build the portfolios. */
+import { CodeButton } from "../code/CodeButton";
 import { useNavigate } from "react-router";
 import { useAnalysis } from "../analysis/AnalysisContext";
-import type { FactorModelId } from "../api/types";
 import { Button } from "../components/Button";
 import { Term } from "../components/Help";
 import { LoadingBar } from "../components/LoadingBar";
 import { Notice } from "../components/Notice";
 import { Panel } from "../components/Panel";
-import { SegmentedControl } from "../components/SegmentedControl";
 import { integer, longDate } from "../lib/format";
 import { StepFrame } from "../layout/StepFrame";
 import styles from "./steps.module.css";
@@ -130,18 +129,8 @@ export function PeriodStep() {
       <Panel
         title="Factor model"
         help="factor"
-        subtitle="Used to measure each stock's factor loadings, which the Minimum-Norm portfolio needs."
+        subtitle={`${model.name}, as the professor asked. Used to measure each stock's factor loadings, which the Minimum-Norm portfolio needs.`}
       >
-        <SegmentedControl<FactorModelId>
-          label="Factor model"
-          value={inputs.factorModel}
-          onChange={(factorModel) => updateInputs({ factorModel })}
-          options={meta.factorModels.map((m) => ({
-            value: m.id,
-            label: m.name,
-            description: `${m.factors.length} factors`,
-          }))}
-        />
         <ul className={styles.factorList}>
           {model.factors.map((factor) => (
             <li key={factor.id}>
@@ -158,7 +147,7 @@ export function PeriodStep() {
         )}
       </Panel>
 
-      <Panel title="What will be built">
+      <Panel title="What will be built" actions={<CodeButton topic="pipeline" />}>
         <p className={styles.summary}>
           <strong>{inputs.tickers.length} stocks</strong> ({inputs.tickers.join(", ")}) from{" "}
           <strong>{inputs.start ? longDate(inputs.start) : "…"}</strong> to{" "}

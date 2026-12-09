@@ -16,6 +16,11 @@ const PATHS = {
   table: "M3 5h14M3 10h14M3 15h14",
   signOut: "M8 4H4v12h4M12 6l4 4-4 4M16 10H8",
   refresh: "M16 10a6 6 0 1 1-2-4.5M16 3v4h-4",
+  code: "M7 5l-5 5 5 5M13 5l5 5-5 5",
+  play: "M6 4l10 6-10 6z",
+  pause: "M7 4v12M13 4v12",
+  moon: "M16 12.5A6.5 6.5 0 0 1 7.5 4 6.5 6.5 0 1 0 16 12.5z",
+  sun: "M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5M4 4l1.8 1.8M14.2 14.2L16 16M4 16l1.8-1.8M14.2 5.8L16 4",
 } as const;
 
 export type IconName = keyof typeof PATHS;

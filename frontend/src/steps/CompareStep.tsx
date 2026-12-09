@@ -1,5 +1,7 @@
 /** Step 6 — the three portfolios side by side, against the equal-weight benchmark, with all checks. */
+import { CodeButton } from "../code/CodeButton";
 import { Link } from "react-router";
+import type { ReactNode } from "react";
 import { useAnalysis, useResult } from "../analysis/AnalysisContext";
 import { METHOD_ORDER, METHODS, portfolioLabel, selectedPortfolio } from "../analysis/selectors";
 import type { Metrics, Portfolio } from "../api/types";
@@ -13,15 +15,20 @@ import { decimal, multiple, percent, signedPercent } from "../lib/format";
 import { StepFrame } from "../layout/StepFrame";
 import { FrontierCard } from "./portfolioCards";
 import styles from "./steps.module.css";
+import { ReturnValue } from "../components/ReturnValue";
 
 interface MetricRow {
   term: GlossaryKey;
   label: string;
-  value: (m: Metrics) => string;
+  value: (m: Metrics) => ReactNode;
 }
 
 const METRIC_ROWS: MetricRow[] = [
-  { term: "expectedReturn", label: "Expected return", value: (m) => percent(m.expectedReturn) },
+  {
+    term: "expectedReturn",
+    label: "Expected return",
+    value: (m) => <ReturnValue value={m.expectedReturn} />,
+  },
   { term: "volatility", label: "Volatility", value: (m) => percent(m.volatility) },
   {
     term: "sharpe",
@@ -117,6 +124,7 @@ export function CompareStep() {
       <Panel
         title="Every check, for every portfolio"
         subtitle="Computed by the server on the actual weights."
+        actions={<CodeButton topic="checks" label="How they are checked" />}
       >
         <div className={styles.checksGrid}>
           {METHOD_ORDER.map((method) => (

@@ -18,5 +18,5 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-body);
   line-height: 1.5;
-  color: #e6e6e6;
+  color: var(--color-inverse-body);
 }

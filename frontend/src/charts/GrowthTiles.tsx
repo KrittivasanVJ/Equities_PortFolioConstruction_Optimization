@@ -10,6 +10,7 @@ import { longDate, percent } from "../lib/format";
 import { extent, linearScale } from "../lib/scale";
 import { useElementWidth } from "../lib/useElementWidth";
 import styles from "./GrowthTiles.module.css";
+import { ReturnValue } from "../components/ReturnValue";
 
 interface GrowthTilesProps {
   dates: string[];
@@ -97,7 +98,9 @@ function Tile({ ticker, dates, values, domain, asset }: TileProps) {
           <path
             d={path}
             fill="none"
-            stroke="var(--color-positive)"
+            stroke={
+              values[values.length - 1] >= 1 ? "var(--color-gain-fill)" : "var(--color-loss-fill)"
+            }
             strokeWidth={2}
             strokeLinejoin="round"
           />
@@ -116,7 +119,7 @@ function Tile({ ticker, dates, values, domain, asset }: TileProps) {
             y={y(values[shown]) - 4}
             width={8}
             height={8}
-            fill="var(--color-positive)"
+            fill={values[shown] >= 1 ? "var(--color-gain-fill)" : "var(--color-loss-fill)"}
             stroke="var(--color-surface)"
             strokeWidth={2}
           />
@@ -125,7 +128,9 @@ function Tile({ ticker, dates, values, domain, asset }: TileProps) {
       <dl className={`${styles.stats} tabular`}>
         <div>
           <dt>Return</dt>
-          <dd>{percent(asset.expectedReturn)} a year</dd>
+          <dd>
+            <ReturnValue value={asset.expectedReturn} /> a year
+          </dd>
         </div>
         <div>
           <dt>Volatility</dt>

@@ -1,12 +1,18 @@
 /* ------------------------------------------------------------------------------------------
  * Design tokens — the only place colours, type and spacing are defined.
  *
- * Colour discipline: ink, white and greys carry the interface; ONE blue is the accent; red
- * appears only for negative values (short positions); green only for passed checks.
+ * Colour discipline: ink, white and greys carry the interface; ONE blue is the accent. Weights
+ * are blue (long) or red (short); returns are green (gain) or red (loss); green also marks a
+ * passed check. Source code alone uses a full syntax-highlighting palette.
  * The data colours (positive / negative) were checked with the dataviz palette validator
  * (colour-vision-deficiency separation ΔE 23, contrast ≥ 3:1 on white).
+ *
+ * Two themes: light (the default) and dark, chosen with the toggle in the top bar
+ * (html[data-theme]). Every colour below has a dark counterpart at the end of the file.
  * ------------------------------------------------------------------------------------------ */
 :root {
+  color-scheme: light;
+
   /* Ink and surfaces */
   --color-ink: #191919;
   --color-ink-secondary: #5c5c5c;
@@ -34,9 +40,27 @@
   --color-warning-surface: #fff7e6;
   --color-warning-line: #e0a100;
   --color-info-surface: #eef4fc;
+  --color-critical-surface: #fdeeee;
+  --color-good-surface: #ecf8ee;
 
-  /* Typography: one family, a short scale, clear weights */
+  /* Returns: green for a gain, red for a loss (text, and the stronger fill for bars/candles) */
+  --color-gain: #1a7f37;
+  --color-loss: #cf222e;
+  --color-gain-fill: #2da44e;
+  --color-loss-fill: #e5534b;
+
+  /* Text on inverted surfaces (tooltips, popovers, a selected segment) */
+  --color-inverse-body: #e6e6e6;
+  --color-inverse-secondary: #cfcfcf;
+
+  /* Heatmaps: the positive pole, and text on strongly coloured cells */
+  --color-heat-positive: #1b64be;
+  --color-on-strong: #ffffff;
+
+  /* Typography: one family (IBM Plex), a short scale, clear weights. Plex Mono is used only
+     for source code. */
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --text-xs: 13px;
   --text-sm: 15px;
   --text-md: 17px;
@@ -48,6 +72,26 @@
   --weight-strong: 700;
   --line-tight: 1.25;
   --line-body: 1.55;
+
+  /* Source code: a full syntax palette (One Light), so the structure is easy to follow */
+  --code-text: #383a42;
+  --code-keyword: #a626a4;
+  --code-definition: #4078f2;
+  --code-call: #4078f2;
+  --code-builtin: #0184bc;
+  --code-constant: #986801;
+  --code-number: #986801;
+  --code-string: #50a14f;
+  --code-comment: #7c7f88;
+  --code-decorator: #c18401;
+  --code-operator: #0184bc;
+  --code-line-number: #a3a3a3;
+  --code-current: var(--color-accent-soft);
+
+  /* Motion: phases of the code-window animations */
+  --motion-fast: 240ms;
+  --motion-slow: 700ms;
+  --motion-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   /* Spacing (4px grid) */
   --space-1: 4px;
@@ -67,4 +111,66 @@
   --topbar-height: 64px;
   --sidebar-width: 280px;
   --content-max: 1180px;
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Dark theme: the same roles on a near-black page. Text stays light grey rather than white,
+ * and every data colour is lifted so it keeps its contrast on the dark surfaces.
+ * ------------------------------------------------------------------------------------------ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-ink: #e8e8e6;
+  --color-ink-secondary: #a6a6a3;
+  --color-ink-disabled: #6b6b69;
+  --color-surface: #1b1d21;
+  --color-page: #121316;
+  --color-line: #2c2f35;
+  --color-line-strong: #4a4e56;
+
+  --color-accent: #5b9cf2;
+  --color-accent-hover: #7db1f6;
+  --color-accent-soft: #1d2a3d;
+
+  --color-positive: #4c95ea;
+  --color-negative: #f0605f;
+  --color-neutral: #2a2d33;
+  --color-deemphasis: #4a4e56;
+
+  --color-good: #2fbf4a;
+  --color-good-text: #5cd476;
+  --color-critical: #f26b6b;
+  --color-warning-surface: #2e2614;
+  --color-warning-line: #d9a21b;
+  --color-info-surface: #172233;
+  --color-critical-surface: #3a1d1f;
+  --color-good-surface: #15301c;
+
+  --color-gain: #4ac26b;
+  --color-loss: #ff7b72;
+  --color-gain-fill: #3fb950;
+  --color-loss-fill: #f85149;
+
+  --color-inverse-body: #2a2a2a;
+  --color-inverse-secondary: #4a4a4a;
+
+  --color-heat-positive: #4c8fe0;
+  --color-on-strong: #0e1014;
+
+  /* One Dark */
+  --code-text: #abb2bf;
+  --code-keyword: #c678dd;
+  --code-definition: #61afef;
+  --code-call: #61afef;
+  --code-builtin: #56b6c2;
+  --code-constant: #d19a66;
+  --code-number: #d19a66;
+  --code-string: #98c379;
+  --code-comment: #7f848e;
+  --code-decorator: #e5c07b;
+  --code-operator: #56b6c2;
+  --code-line-number: #5c6370;
+  --code-current: #26303f;
+
+  --focus-ring: 0 0 0 3px var(--color-page), 0 0 0 5px var(--color-accent);
 }

@@ -5,7 +5,9 @@ import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Button } from "../components/Button";
 import { Notice } from "../components/Notice";
+import { ThemeToggle } from "../components/ThemeToggle";
 import styles from "./AuthPages.module.css";
+import { CandlestickBackdrop } from "./CandlestickBackdrop";
 
 export function SignInPage() {
   const { status, signIn } = useAuth();
@@ -34,6 +36,8 @@ export function SignInPage() {
 
   return (
     <div className={styles.page}>
+      <CandlestickBackdrop />
+      <ThemeToggle className={styles.themeCorner} />
       <div className={styles.card}>
         <p className={styles.eyebrow}>INFO 7374 · Equities</p>
         <h1 className={styles.title}>Portfolio Construction</h1>
@@ -43,10 +47,13 @@ export function SignInPage() {
         </p>
         <form className={styles.form} onSubmit={submit}>
           <label className={styles.field}>
-            <span>Email</span>
+            <span>Username or email</span>
             <input
-              type="email"
+              type="text"
               autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}

@@ -11,7 +11,9 @@ import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { LoadingBar } from "../components/LoadingBar";
 import { Notice } from "../components/Notice";
+import { ThemeToggle } from "../components/ThemeToggle";
 import styles from "./AuthPages.module.css";
+import { CandlestickBackdrop } from "./CandlestickBackdrop";
 
 export function ReviewPage() {
   const { openReviewLink } = useAuth();
@@ -37,6 +39,8 @@ export function ReviewPage() {
 
   return (
     <div className={styles.page}>
+      <CandlestickBackdrop />
+      <ThemeToggle className={styles.themeCorner} />
       <div className={styles.card}>
         <p className={styles.eyebrow}>Reviewer access</p>
         <h1 className={styles.title}>Portfolio Construction</h1>

@@ -1,0 +1,127 @@
+.pane {
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--color-surface);
+}
+
+.block {
+  margin: 0 0 var(--space-5);
+  border: var(--border);
+}
+
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border);
+  background: var(--color-page);
+  font-size: var(--text-xs);
+  color: var(--color-ink-secondary);
+}
+
+.name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.code {
+  margin: 0;
+  color: var(--code-text);
+  padding: var(--space-2) 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+  tab-size: 4;
+}
+
+.code code {
+  display: block;
+}
+
+.line,
+.current {
+  display: flex;
+  border-left: 4px solid transparent;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease;
+}
+
+.current {
+  background: var(--code-current);
+  border-left-color: var(--color-accent);
+}
+
+.lineNumber {
+  flex: 0 0 3.2em;
+  padding-right: var(--space-3);
+  text-align: right;
+  color: var(--code-line-number);
+  user-select: none;
+}
+
+/* Long lines wrap with a hanging indent, so no code is ever hidden off-screen. */
+.text {
+  min-width: 0;
+  padding-left: 4ch;
+  padding-right: var(--space-4);
+  text-indent: -4ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Token colours (One Light / One Dark): every kind of word has its own colour. */
+.keyword {
+  color: var(--code-keyword);
+  font-weight: 600;
+}
+
+.definition {
+  color: var(--code-definition);
+  font-weight: 600;
+}
+
+.call {
+  color: var(--code-call);
+}
+
+.builtin {
+  color: var(--code-builtin);
+}
+
+.constant {
+  color: var(--code-constant);
+}
+
+.operator {
+  color: var(--code-operator);
+}
+
+.string {
+  color: var(--code-string);
+}
+
+.docstring,
+.comment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.decorator {
+  color: var(--code-decorator);
+}
+
+.number {
+  color: var(--code-number);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line,
+  .current {
+    transition: none;
+  }
+}

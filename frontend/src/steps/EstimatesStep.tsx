@@ -1,4 +1,5 @@
 /** Step 4 — the three inputs of the formulas: μ, Σ and the factor loadings B. */
+import { CodeButton } from "../code/CodeButton";
 import { useResult } from "../analysis/AnalysisContext";
 import { CorrelationHeatmap } from "../charts/CorrelationHeatmap";
 import { ChartCard } from "../components/ChartCard";
@@ -10,6 +11,7 @@ import { StatRow, StatTile } from "../components/StatTile";
 import { decimal, longDate, percent, signedDecimal } from "../lib/format";
 import { StepFrame } from "../layout/StepFrame";
 import styles from "./steps.module.css";
+import { ReturnValue } from "../components/ReturnValue";
 
 export function EstimatesStep() {
   const result = useResult();
@@ -24,6 +26,7 @@ export function EstimatesStep() {
         title="Expected return μ and volatility σ of each stock"
         help="expectedReturn"
         subtitle="Per year, measured over the chosen window (in-sample)."
+        actions={<CodeButton topic="moments" />}
       >
         <div className={styles.twoColumns}>
           <DataTable
@@ -36,7 +39,7 @@ export function EstimatesStep() {
                 key: "mu",
                 header: <Term term="expectedReturn">Expected return</Term>,
                 align: "right",
-                render: (a) => percent(a.expectedReturn),
+                render: (a) => <ReturnValue value={a.expectedReturn} />,
               },
               {
                 key: "sigma",
@@ -124,46 +127,46 @@ export function EstimatesStep() {
       <Panel
         title={`Factor loadings B (${factors.modelName})`}
         help="factorLoading"
-        subtitle="One regression per stock. Each row is a stock's exposure to each factor; the Minimum-Norm portfolio is built from this matrix."
+        subtitle="One regression per stock. Row k holds every stock's loading on factor k and column i is stock i, as the professor writes B; the Minimum-Norm portfolio is built from this matrix."
+        actions={<CodeButton topic="factors" />}
       >
         <div className={styles.stack}>
           <DataTable
-            caption="Factor loadings with robust t-statistics"
-            rows={tickers.map((t, i) => ({ ticker: t, i }))}
-            rowKey={(r) => r.ticker}
+            caption="The factor-loading matrix B with robust t-statistics, and each stock's R²"
+            rows={[
+              ...factors.names.map((name, k) => ({ key: name, label: <>{name}</>, k })),
+              { key: "r2", label: <Term term="rSquared">R²</Term>, k: -1 },
+            ]}
+            rowKey={(r) => r.key}
             columns={[
-              { key: "ticker", header: "Stock", render: (r) => r.ticker },
-              ...factors.names.map((name, k) => ({
-                key: name,
-                header: name,
+              { key: "factor", header: "Factor", render: (r) => <strong>{r.label}</strong> },
+              ...tickers.map((ticker, i) => ({
+                key: ticker,
+                header: ticker,
                 align: "right" as const,
-                render: (r: { i: number }) => (
-                  <>
-                    <strong>{signedDecimal(factors.loadings[r.i][k])}</strong>{" "}
-                    <span className={styles.muted}>(t {decimal(factors.tStats[r.i][k], 1)})</span>
-                  </>
-                ),
+                render: (r: { k: number }) =>
+                  r.k < 0 ? (
+                    percent(factors.rSquared[i], 0)
+                  ) : (
+                    <>
+                      <strong>{signedDecimal(factors.loadings[r.k][i])}</strong>{" "}
+                      <span className={styles.muted}>(t {decimal(factors.tStats[r.k][i], 1)})</span>
+                    </>
+                  ),
               })),
-              {
-                key: "r2",
-                header: <Term term="rSquared">R²</Term>,
-                align: "right",
-                render: (r) => percent(factors.rSquared[r.i], 0),
-              },
             ]}
           />
-          <Formula caption="Each stock's daily excess return regressed on the factors (ordinary least squares).">
-            r<sub>t,i</sub> − RF<sub>t</sub> = α<sub>i</sub> + β<sub>i</sub>·MKT<sub>t</sub> + s
-            <sub>i</sub>·SMB<sub>t</sub> + h<sub>i</sub>·HML<sub>t</sub>
-            {factors.names.length > 3 && (
-              <>
-                {" "}
-                + r<sub>i</sub>·RMW<sub>t</sub> + c<sub>i</sub>·CMA<sub>t</sub>
-              </>
-            )}{" "}
-            + ε<sub>t,i</sub>
+          <Formula caption="Each stock's daily log return regressed on the five factors with an intercept (ordinary least squares), as the professor specified. RF is not subtracted.">
+            R<sub>t,i</sub> = α<sub>i</sub> + β<sub>i</sub>·MKT<sub>t</sub> + s<sub>i</sub>·SMB
+            <sub>t</sub> + h<sub>i</sub>·HML<sub>t</sub> + r<sub>i</sub>·RMW
+            <sub>t</sub> + c<sub>i</sub>·CMA<sub>t</sub> + ε<sub>t,i</sub>
           </Formula>
-          <Where items={factors.names.map((name, k) => [name, factors.descriptions[k]])} />
+          <Where
+            items={[
+              ["R", "the daily log return, ln(1 + r) = ln(Pₜ / Pₜ₋₁)"],
+              ...factors.names.map((name, k): [string, string] => [name, factors.descriptions[k]]),
+            ]}
+          />
           <p className={styles.muted}>
             In parentheses: <Term term="tStat">t-statistics</Term> with heteroskedasticity-robust
             standard errors. Beyond about ±2 a loading is reliably different from zero.

@@ -4,7 +4,15 @@
  * Every request goes through `request`, which adds the session token, and turns every kind
  * of failure into an `ApiError` whose message can be shown to the user as it is.
  */
-import type { Analysis, AnalysisRequest, Meta, Session, User } from "./types";
+import type {
+  Analysis,
+  AnalysisRequest,
+  CodeTopic,
+  Meta,
+  Session,
+  SourceCode,
+  User,
+} from "./types";
 
 const BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
 
@@ -75,4 +83,6 @@ export const api = {
   me: () => request<User>("GET", "/api/auth/me"),
   meta: () => request<Meta>("GET", "/api/meta"),
   analyse: (body: AnalysisRequest) => request<Analysis>("POST", "/api/analysis", body),
+  /** The server's own source code for one step of the analysis (for the code windows). */
+  source: (topic: CodeTopic) => request<SourceCode>("GET", `/api/source/${topic}`),
 };

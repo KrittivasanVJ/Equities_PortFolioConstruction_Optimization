@@ -9,6 +9,18 @@
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Equities · Portfolio Construction</title>
+    <!-- Apply the remembered theme (or the system's) before the first paint: no flash. -->
+    <script>
+      try {
+        var theme = localStorage.getItem("equities.theme");
+        if (theme !== "light" && theme !== "dark") {
+          theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
+        document.documentElement.dataset.theme = theme;
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
